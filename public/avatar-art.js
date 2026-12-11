@@ -1,0 +1,14 @@
+export function drawAvatar(canvas,a){canvas.width=280;canvas.height=350;const c=canvas.getContext('2d');c.clearRect(0,0,280,350);
+ const ellipse=(x,y,rx,ry,color)=>{c.fillStyle=color;c.beginPath();c.ellipse(x,y,rx,ry,0,0,Math.PI*2);c.fill()},round=(x,y,w,h,r,color)=>{c.fillStyle=color;c.beginPath();c.roundRect(x,y,w,h,r);c.fill()},line=(x,y,x2,y2,w,color)=>{c.lineWidth=w;c.strokeStyle=color;c.lineCap='round';c.beginPath();c.moveTo(x,y);c.lineTo(x2,y2);c.stroke()};
+ const t=a.body/100,body=45+t*42,leg=14+t*8,spread=17+t*9;ellipse(140,326,67,9,'#25352b0c');
+ if(a.hairStyle==='long')round(93,30,94,132,40,a.hair);
+ line(140-spread,235,137-spread,310,leg,a.pants);line(140+spread,235,143+spread,310,leg,a.pants);round(119-spread,305,leg+22,16,7,'#35433d');round(134+spread,305,leg+22,16,7,'#35433d');
+ line(140-body/2-11,150,140-body/2-23,220,15,a.skin);line(140+body/2+11,150,140+body/2+23,220,15,a.skin);ellipse(140-body/2-23,221,9,12,a.skin);ellipse(140+body/2+23,221,9,12,a.skin);
+ const g=c.createLinearGradient(95,130,195,250);g.addColorStop(0,a.shirt);g.addColorStop(1,a.shirt+'cf');round(140-body/2-12,130,body+24,111,22,g);round(129,111,22,30,10,a.skin);line(119,134,112,174,7,'#b19873');line(161,134,169,174,7,'#b19873');
+ ellipse(100,79,7,12,a.skin);ellipse(180,79,7,12,a.skin);ellipse(140,75,40,49,a.skin);ellipse(122,88,7,4,'#b66c5a20');ellipse(158,88,7,4,'#b66c5a20');
+ if(a.hairStyle!=='none'){c.fillStyle=a.hair;c.beginPath();c.moveTo(101,72);c.bezierCurveTo(83,6,194,7,179,73);c.lineTo(168,47);c.quadraticCurveTo(134,66,109,48);c.closePath();c.fill();if(a.hairStyle==='curly')for(let i=0;i<6;i++)ellipse(106+i*13,36+(i===0||i===5?8:0),12,13,a.hair)}
+ if(a.beard!=='none'){c.fillStyle=a.beard==='stubble'?a.hair+'65':a.hair;c.beginPath();c.moveTo(108,91);c.quadraticCurveTo(140,111,172,91);c.quadraticCurveTo(169,126,140,128);c.quadraticCurveTo(112,125,108,91);c.fill()}
+ ellipse(126,78,3,4,'#383832');ellipse(154,78,3,4,'#383832');line(123,65,131,64,2,a.hair);line(149,64,157,65,2,a.hair);c.strokeStyle='#925d4c';c.lineWidth=2;c.beginPath();c.arc(140,94,9,.15,Math.PI-.15);c.stroke();
+ if(a.glasses){c.lineWidth=2.5;c.strokeStyle='#344038';for(const x of [124,156]){c.beginPath();c.roundRect(x-12,68,24,20,7);c.stroke()}line(136,77,144,77,2.5,'#344038');line(100,73,111,76,2.5,'#344038');line(169,76,180,73,2.5,'#344038')}
+}
+export const backpackSVG='<svg viewBox="0 0 80 100" aria-hidden="true"><path d="M27 20V13q13-13 26 0v7" fill="none" stroke="#806c51" stroke-width="6"/><path d="M15 34Q7 75 14 91M65 34q8 41 1 57" fill="none" stroke="#806c51" stroke-width="7"/><rect x="10" y="19" width="60" height="74" rx="19" fill="#b49b75"/><path d="M12 42V36q0-17 19-17h18q19 0 19 17v6q-28 15-56 0" fill="#c9b18a"/><rect x="20" y="57" width="40" height="27" rx="9" fill="#99805d"/><path d="M24 65h32" stroke="#e6d5b5" stroke-width="2"/><rect x="36" y="40" width="8" height="13" rx="3" fill="#6e765b"/></svg>';

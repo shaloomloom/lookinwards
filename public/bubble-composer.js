@@ -1,0 +1,11 @@
+const el=(tag,cls,text)=>{const e=document.createElement(tag);e.className=cls||'';if(text!==undefined)e.textContent=text;return e};
+export function createBubbleComposer(root,{labels=[],message=()=>{},onAdd,onCancel}={}){
+ let items=[...labels],editing=-1;
+ const chips=el('div','bubble-draft-list'),line=el('div','bubble-compose-line'),input=el('input','bubble-compose-input'),cancel=el('button','bubble-compose-cancel','×');
+ input.type='text';input.placeholder='New bubble…';input.maxLength=80;input.autocomplete='off';input.enterKeyHint='done';input.setAttribute('aria-label','New bubble text or emoji');cancel.type='button';cancel.setAttribute('aria-label','Cancel new bubble');cancel.hidden=true;line.append(input,cancel);root.replaceChildren(chips,line);
+ function render(){chips.replaceChildren();items.forEach((label,index)=>{const chip=el('span','bubble-draft'),edit=el('button','',label),remove=el('button','bubble-draft-remove','×');edit.type=remove.type='button';edit.setAttribute('aria-label','Edit '+label);remove.setAttribute('aria-label','Remove '+label);edit.onclick=()=>{editing=index;input.value=label;cancel.hidden=false;input.focus();input.select()};remove.onclick=()=>{items.splice(index,1);if(editing===index){editing=-1;input.value='';cancel.hidden=true}else if(editing>index)editing--;render()};chip.append(edit,remove);chips.append(chip)})}
+ function commit(){const label=input.value.trim();if(!label)return true;if(items.some((x,i)=>x===label&&i!==editing)){message('Already added');return false}if(editing<0&&items.length>=200){message('Bubble limit reached');return false}if(onAdd){if(onAdd(label)===false)return false}else if(editing>=0)items[editing]=label;else items.push(label);editing=-1;input.value='';cancel.hidden=true;render();return true}
+ input.oninput=()=>{cancel.hidden=!input.value};input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();e.stopPropagation();commit()}if(e.key==='Escape'){e.preventDefault();e.stopPropagation();cancel.onclick()}};
+ cancel.onclick=()=>{editing=-1;input.value='';cancel.hidden=true;input.blur();onCancel?.()};render();
+ return{values(){return commit()?[...items]:null},reset(){items=[];editing=-1;input.value='';cancel.hidden=true;render()}};
+}

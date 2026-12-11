@@ -1,0 +1,13 @@
+export const IMAGE_LIBRARY_LIMIT=200;
+export const libraryImages=(assets=[])=>assets.filter(a=>!a.hidden);
+export const isImageToken=x=>typeof x==='string'&&/^image_[a-zA-Z0-9_-]{1,70}$/.test(x);
+export function paintEmoji(node,token,assets=[]){node.replaceChildren();const asset=assets.find(a=>a.id===token);if(asset){const img=new Image();img.src=asset.image;img.alt=asset.name||'Custom image';img.draggable=false;node.append(img)}else node.textContent=token;node.dataset.emoji=token}
+export async function imageAsset(blob){const bitmap=await createImageBitmap(blob),canvas=document.createElement('canvas');canvas.width=canvas.height=128;canvas.getContext('2d').drawImage(bitmap,0,0,128,128);bitmap.close();return{id:'image_'+crypto.randomUUID(),name:'Custom image',image:canvas.toDataURL('image/jpeg',.65)}}
+export async function cropImage(file,add){
+ const bitmap=await createImageBitmap(file),canvas=document.createElement('canvas'),dialog=document.createElement('dialog');dialog.className='image-crop';canvas.width=canvas.height=280;canvas.setAttribute('aria-label','Drag to position your image');
+ const controls=document.createElement('div'),slider=document.createElement('input'),save=document.createElement('button'),cancel=document.createElement('button');slider.type='range';slider.min=1;slider.max=4;slider.step=.01;slider.value=1;slider.setAttribute('aria-label','Crop zoom');save.textContent='Add image';cancel.textContent='Cancel';controls.append(cancel,save);dialog.append(canvas,slider,controls);document.body.append(dialog);dialog.showModal();
+ let x=0,y=0,zoom=1,drag;const base=Math.max(280/bitmap.width,280/bitmap.height);
+ function draw(){const w=bitmap.width*base*zoom,h=bitmap.height*base*zoom;x=Math.max(-(w-280)/2,Math.min((w-280)/2,x));y=Math.max(-(h-280)/2,Math.min((h-280)/2,y));const ctx=canvas.getContext('2d');ctx.clearRect(0,0,280,280);ctx.drawImage(bitmap,(280-w)/2+x,(280-h)/2+y,w,h)}draw();slider.oninput=()=>{zoom=Number(slider.value);draw()};
+ canvas.onpointerdown=e=>{drag={x:e.clientX,y:e.clientY,ox:x,oy:y};canvas.setPointerCapture(e.pointerId)};canvas.onpointermove=e=>{if(drag){const ratio=280/canvas.getBoundingClientRect().width;x=drag.ox+(e.clientX-drag.x)*ratio;y=drag.oy+(e.clientY-drag.y)*ratio;draw()}};canvas.onpointerup=canvas.onpointercancel=()=>drag=null;
+ return new Promise(resolve=>{function finish(value){bitmap.close();dialog.close();dialog.remove();resolve(value)}cancel.onclick=()=>finish(false);dialog.oncancel=e=>{e.preventDefault();finish(false)};save.onclick=async()=>{save.disabled=true;cancel.disabled=true;try{await add(await new Promise(r=>canvas.toBlob(r,'image/jpeg',.9)));finish(true)}catch(e){save.disabled=false;cancel.disabled=false;save.textContent='Retry';save.title=e.message}}});
+}

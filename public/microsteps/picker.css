@@ -1,0 +1,33 @@
+/* Diary emoji vocabulary and creation tools, adapted to the wordless neutral UI. */
+html,body{min-height:100%;background:var(--paper)}
+.native-emoji{display:inline-flex;align-items:center;justify-content:center;line-height:1;font:28px/1 "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;pointer-events:none}
+.personal-icon{display:block;width:100%;height:100%;max-width:42px;max-height:42px;object-fit:contain;border-radius:50%;pointer-events:none}
+.personal-text{font-size:var(--text-size,20px);font-weight:600;line-height:1.1;max-width:100%;overflow:hidden;text-align:center;overflow-wrap:anywhere;pointer-events:none}
+.activity-icon .native-emoji{font-size:27px}.slot .native-emoji{font-size:25px}.slot{padding:7px}.activity-icon .personal-icon{max-width:32px;max-height:32px}
+#picker-tools{flex-shrink:0;padding:8px 0 0}
+.picker-tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin-bottom:8px}
+.picker-tabs:empty{display:none}.picker-tabs button{height:44px;min-width:0;color:var(--muted)}
+.picker-tabs button[aria-pressed=true]{color:var(--ink);background:var(--secondary)}.picker-tabs svg{width:22px;height:22px}
+.picker-search{height:44px;display:flex;align-items:center;gap:10px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:var(--secondary);color:var(--muted)}
+.picker-search>svg{width:20px;height:20px}.picker-search input{width:100%;min-width:0;height:100%;border:0;outline:0;background:transparent;color:var(--ink);font:16px system-ui}
+.picker-search:focus-within{outline:2px solid var(--accent);outline-offset:1px}
+#picker{padding-top:12px}#picker>button{touch-action:pan-y;user-select:none;-webkit-user-select:none;content-visibility:auto;contain-intrinsic-size:60px 60px;padding:9px}
+#picker>button[aria-pressed=true]:after{bottom:3px}#picker>button .native-emoji{font-size:29px}
+#picker .picker-context{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:12px;background:var(--secondary);border-radius:14px;padding:6px}
+#picker .picker-context>span{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px}
+#picker .picker-context button{width:44px;height:44px;flex:none;background:transparent}
+#picker .picker-context [aria-pressed=true] svg{fill:currentColor}#picker .picker-empty{grid-column:1/-1;justify-self:center;width:60px;margin-top:32px}
+#picker.creating{display:block;padding-top:8px}.creator-tabs{display:flex;justify-content:center;gap:12px;margin-bottom:12px}
+#picker .creator-tabs button{width:52px;height:48px;min-height:48px}.creator-tabs [aria-pressed=true]{outline:1px solid var(--accent)}
+.creator-content{display:flex;flex-direction:column;align-items:center;gap:12px;padding:0 0 12px}
+.maker-input{flex:none;width:100%;height:48px;border:1px solid var(--line);border-radius:12px;color:var(--ink);background:var(--secondary);padding:10px 12px;font:18px system-ui;text-align:center}
+.maker-choices,.face-suggestions{width:100%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+#picker .maker-choices button{min-width:0;overflow:hidden;padding:4px;font-size:24px;overflow-wrap:anywhere}
+.maker-preview{display:flex;align-items:center;justify-content:center;width:144px;height:144px;overflow-wrap:anywhere;text-align:center;overflow:hidden;font-family:system-ui,"Apple Color Emoji","Segoe UI Emoji",sans-serif}
+#picker .creator-content>.primary{width:52px;height:52px;border-radius:50%;background:var(--primary);color:var(--on-primary);padding:12px}
+#picker .creator-content>button:not(.primary){width:52px;height:48px}
+.photo-preview{width:144px;height:144px;flex-shrink:0}.face-suggestions img{width:100%;height:100%;object-fit:contain;border-radius:50%}
+.crop-sliders{width:100%;display:flex;flex-direction:column;gap:6px}.crop-sliders label{display:flex;align-items:center;gap:12px;min-height:44px;color:var(--muted)}.crop-sliders svg{width:20px;height:20px}.crop-sliders input{flex:1;min-width:0;accent-color:var(--accent);height:32px}
+.scan-progress{display:flex;justify-content:center;align-items:center;height:32px;color:var(--muted)}
+@media(max-height:650px){.maker-preview,.photo-preview{width:112px;height:112px}.creator-content{gap:8px}}
+@media(min-width:650px){html,body{background:var(--outer)}}

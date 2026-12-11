@@ -1,0 +1,145 @@
+// One visual language for both controls and activity icons. Stored keys stay unchanged.
+import {icon as oldIcon,escape} from './icons.js';
+const paths={
+ send:'M3 3l19 9-19 9 4-9-4-9ZM7 12h15',
+ coffee:'M4 8h13v8a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V8ZM17 9h2a3 3 0 0 1 0 6h-2M7 2v3M11 2v3M15 2v3',
+ tea:'M4 9h14v7a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V9ZM18 10h2a2 2 0 0 1 0 4h-2M10 9v6h4v-4h-4M8 3v3M14 3v3',
+ meal:'M4 2v6a3 3 0 0 0 6 0V2M7 2v20M17 22V2c-5 5-5 11 0 11',
+ water:'M12 2S5 10 5 15a7 7 0 0 0 14 0c0-5-7-13-7-13ZM9 17q1 2 3 2',
+ cooking:'M4 11h16v8H4ZM2 11h20M6 7a6 6 0 0 1 12 0M12 1v2M2 15h2M20 15h2',
+ fruit:'M12 7c-7-6-12 2-8 10 3 7 6 3 8 3s5 4 8-3c4-8-1-16-8-10ZM12 7V3M12 5q5 0 5-4q-5 0-5 4',
+ cake:'M3 12h18v9H3ZM3 15q3 4 6 0q3 4 6 0q3 4 6 0M7 12V8M12 12V8M17 12V8M7 4v1M12 3v1M17 4v1',
+ wine:'M7 2h10v6a5 5 0 0 1-10 0V2ZM7 6h10M12 13v9M8 22h8',
+ bed:'M3 4v17M21 9v12M3 17h18M3 9h18v8M5 9V6h5v3',
+ shower:'M4 4a4 4 0 0 1 8 0v2M8 9h8l-1-3H9ZM6 13v2M12 13v2M18 13v2M9 19v2M15 19v2',
+ brush:'M8 2v7h8V2M10 2v6M13 2v6M8 9v3h4v10h4V9',
+ clean:'M14 2 9 12M6 11l8 4-4 7H2ZM6 15l-3 6M9 17l-2 5',
+ laundry:'M4 2h16v20H4ZM4 7h16M8 4h.1M11 4h.1M17 14a5 5 0 1 1-10 0 5 5 0 1 1 10 0M7 14q3-3 5 0t5 0',
+ home:'M3 11 12 3l9 8M5 10v12h14V10M10 22v-7h4v7',
+ medicine:'M5 12 12 5a5 5 0 0 1 7 7l-7 7a5 5 0 0 1-7-7ZM8 8l8 8',
+ plant:'M8 16h8l-1 6H9ZM12 16V8M12 12Q3 14 4 6q8-1 8 6ZM12 8q0-7 8-6q1 7-8 6',
+ walk:'M15 4a2 2 0 1 1-4 0 2 2 0 1 1 4 0M7 21l4-7-1-6 4 1 3 5h4M4 13l4-4 3-1M11 14l5 3v5',
+ run:'M17 4a2 2 0 1 1-4 0 2 2 0 1 1 4 0M3 8l4-3 6 4-3 6 5 2 2 5M10 15l-4 4H2M13 9l4 3h4',
+ bike:'M9 16a4 4 0 1 1-8 0 4 4 0 1 1 8 0M23 16a4 4 0 1 1-8 0 4 4 0 1 1 8 0M5 16l5-9 5 9H5M9 7h8M17 4l2 12M15 4h4',
+ weights:'M7 12h10M3 7h4v10H3ZM17 7h4v10h-4ZM1 9v6M23 9v6',
+ meditate:'M14 4a2 2 0 1 1-4 0 2 2 0 1 1 4 0M12 8v7M12 8 7 13H3M12 8l5 5h4M12 15l-7 4q-3 3 1 3h12q4 0 1-3l-7-4',
+ swim:'M2 19q3 4 6 0q3 4 6 0q3 4 6 0M2 14q3 4 6 0q3 4 6 0q3 4 6 0M7 13l5-5-5-4-3 2M21 8a2 2 0 1 1-4 0 2 2 0 1 1 4 0M12 8l5 5',
+ tree:'M12 2 5 10h3l-5 7h18l-5-7h3L12 2ZM12 17v5M8 22h8',
+ mountain:'M2 21 10 4l5 9 3-5 5 13H2ZM7 10l3 3 3-3',
+ laptop:'M5 3h14v13H5ZM2 16h20l-2 4H4l-2-4Z',
+ book:'M12 5Q7 2 3 4v16q4-2 9 1q5-3 9-1V4q-4-2-9 1v16',
+ pen:'M3 21l1-6L16 3a3 3 0 0 1 5 5L9 20l-6 1ZM14 5l5 5',
+ music:'M9 18V5l12-3v13M9 18a3 3 0 1 1-6-1 3 3 0 1 1 6 1M21 15a3 3 0 1 1-6-1 3 3 0 1 1 6 1M9 9l12-3',
+ camera:'M3 7h4l2-4h6l2 4h4v14H3ZM16 14a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
+ palette:'M12 2a10 10 0 1 0 0 20c5 0-2-5 3-6h4c6-7-1-14-7-14ZM7 7h.1M12 5h.1M17 8h.1M5 12h.1',
+ game:'M6 6h12l4 11c1 4-2 6-5 1l-2-2H9l-2 2c-3 5-6 3-5-1L6 6ZM5 11h6M8 8v6M16 10h.1M19 13h.1',
+ tools:'M14 6 19 1a6 6 0 0 1-7 8L4 21l-3-3L13 7a6 6 0 0 1 8-6M14 6l-1-5',
+ people:'M10 6a3 3 0 1 1-6 0 3 3 0 1 1 6 0M2 21v-5a5 5 0 0 1 10 0v5M20 6a3 3 0 1 1-6 0 3 3 0 1 1 6 0M14 21v-5a4 4 0 0 1 8 0v5',
+ chat:'M4 3h16v14H9l-5 4V3ZM8 8h8M8 12h5',
+ call:'M3 2h4l2 5-3 3q3 5 8 8l3-3 5 2v4q0 2-3 1C10 21 3 14 2 5q-1-3 1-3Z',
+ heart:'M12 21S2 15 2 8c0-6 7-8 10-2 3-6 10-4 10 2 0 7-10 13-10 13Z',
+ gift:'M3 9h18v13H3ZM2 5h20v4H2ZM12 5v17M12 5Q3 7 5 2q4-4 7 3q3-7 7-3q2 5-7 3',
+ hand:'M5 13V5a2 2 0 0 1 4 0v7M9 5V3a2 2 0 0 1 4 0v9M13 5a2 2 0 0 1 4 0v8M17 8a2 2 0 0 1 4 0v8a7 7 0 0 1-14 4l-5-6q-1-3 3-1l3 3',
+ phone:'M6 2h12v20H6ZM10 5h4M11 19h2',
+ paw:'M9 13q3-4 6 0l4 5q2 5-7 2q-9 3-7-2l4-5ZM4 7a2 3 0 1 1 0 6 2 3 0 1 1 0-6M9 2a2 3 0 1 1 0 6 2 3 0 1 1 0-6M15 2a2 3 0 1 1 0 6 2 3 0 1 1 0-6M20 7a2 3 0 1 1 0 6 2 3 0 1 1 0-6',
+ smile:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M8 8h.1M16 8h.1M7 14q5 7 10 0',
+ calm:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M6 9q2 2 4 0M14 9q2 2 4 0M8 15q4 3 8 0',
+ neutral:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M8 8h.1M16 8h.1M8 16h8',
+ sad:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M8 8h.1M16 8h.1M7 17q5-6 10 0',
+ angry:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M6 7l4 2M14 9l4-2M8 17q4-5 8 0',
+ brain:'M12 4C8-2 3 3 5 7C0 9 2 15 5 15c-2 6 4 9 7 4c3 5 9 2 7-4c5 0 5-6 0-8c2-4-3-9-7-3v15M5 7l3 2M5 15l3-2M19 7l-3 2M19 15l-3-2',
+ spark:'M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3 3-7Z',
+ car:'M3 11l3-7h12l3 7v9h-3v-3H6v3H3v-9ZM3 11h18M6 14h2M16 14h2',
+ bus:'M5 2h14v18H5ZM5 6h14M5 13h14M8 16h.1M16 16h.1M7 20v2M17 20v2',
+ plane:'M2 9l8 2V4q2-4 4 0v7l8-2v3l-8 4v3l3 2v1l-5-1-5 1v-1l3-2v-3l-8-4V9Z',
+ shopping:'M3 3h2l3 13h11l3-9H6M10 21a1 1 0 1 1 0-2 1 1 0 1 1 0 2M18 21a1 1 0 1 1 0-2 1 1 0 1 1 0 2',
+ money:'M2 5h20v14H2ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0M5 12h.1M19 12h.1',
+ clock:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 3',
+ star:'M12 2l3 7 8 1-6 5 2 8-7-4-7 4 2-8-6-5 8-1 3-7Z',
+ user:'M16 6a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 22v-3a8 8 0 0 1 16 0v3',
+ filter:'M3 5h18l-7 8v7l-4-2v-5L3 5Z',
+ calendar:'M4 5h16v16H4ZM8 2v6M16 2v6M4 10h16M8 14h1M15 14h1M8 18h1',
+ chevron:'M9 5l7 7-7 7',more:'M5 12h.1M12 12h.1M19 12h.1',
+ search:'M16 9a7 7 0 1 1-14 0 7 7 0 1 1 14 0M14 14l8 8',
+ feed:'M4 5h16M4 12h16M4 19h16',
+ week:'M3 4h18v16H3ZM3 9h18M8 9v11M16 9v11M8 2v4M16 2v4',
+ month:'M3 4h18v17H3ZM3 9h18M9 9v12M15 9v12M3 15h18M8 2v4M16 2v4',
+ device:'M6 2h12v20H6ZM10 19h4',
+ upload:'M12 16V3M7 8l5-5 5 5M4 16v5h16v-5'
+};
+const rows=[
+ ['coffee','☕'],['tea','🍵'],['water','💧'],['meal','🍽️🥗'],['cooking','🍳'],['fruit','🍎'],['cake','🍰🍫'],['wine','🍷🍺'],['shopping','🛒🛍️'],['shower','🚿'],['brush','🪥'],['clean','🧹'],['laundry','🧺'],['bed','🛏️💤😴'],['home','🏠'],['flame','🕯️🔥'],['medicine','💊🩹'],['plant','🪴🌱'],['paw','🐈🐕🐾'],
+ ['walk','🚶🥾'],['run','🏃💃🤸'],['bike','🚲'],['weights','🏋️'],['meditate','🧘🙏'],['swim','🏊'],['wheel','⚽🎾'],['mountain','🏔️⛺'],['tree','🌳'],['ripple','🌊'],['sprout','🌻'],['sun','☀️🌅'],['cloud','🌧️☁️'],['moon','🌙'],['sun','🏖️'],['feather','🦋'],['wind','🫁'],['heart','❤️‍🔥'],
+ ['smile','🙂😄😂🤩'],['heart','🥰💛💕💋🫶'],['calm','😌🥹🕊️'],['brain','🤔😵‍💫'],['sad','😢😰'],['angry','😤'],['neutral','🫠🥱😳'],['heart','💔'],['ripple','🫧'],['sun','🌈'],['knot','🌀'],
+ ['hand','👋'],['people','🫂👥👨‍👩‍👧👶🧑‍🤝‍🧑'],['chat','💬💌🗣️'],['call','📞'],['hand','🤝'],['gift','🎁'],['spark','🎉'],['ear','👂'],['neutral','🤐'],['hand','🛑'],['book','🧑‍🏫'],['feather','🏳️'],
+ ['laptop','💻⌨️'],['book','📖📚'],['pen','✍️📝'],['brain','🧠'],['search','🔬'],['grid','🧮'],['sun','💡'],['palette','🎨'],['camera','📷'],['music','🎸🎹🎧🎤'],['play','🎬'],['game','🎮🧩'],['tools','🛠️'],['knot','🧵'],['phone','📱'],['eye','🎯'],['check','✅'],
+ ['car','🚗'],['bus','🚌🚆'],['plane','✈️🚀'],['mountain','🗺️'],['home','🏢🏫'],['medicine','🏥'],['book','🏛️'],['smile','🎭'],['money','💸💰'],['key','🔑'],['archive','📦'],['eye','🪞'],['clock','⏳'],['sync','🔄'],['star','⭐'],['bolt','⚡'],['plus','➕'],['minus','➖']
+];
+// Grapheme segmentation keeps emoji keys with skin-tone/joiner sequences intact.
+const segmenter=new Intl.Segmenter('en',{granularity:'grapheme'});
+const lookup=new Map(rows.flatMap(([name,keys])=>[...segmenter.segment(keys)].map(x=>[x.segment,name])));
+paths.ear='M7 8a5 5 0 1 1 10 0c0 6-5 6-5 10a3 3 0 0 1-6 0M10 8a2 2 0 1 1 4 0l-2 4';
+paths.grid='M3 3h18v18H3ZM3 9h18M3 15h18M9 3v18M15 3v18';
+paths.key='M12 7a5 5 0 1 1-10 0 5 5 0 1 1 10 0M11 11l10 10M16 16l3-3M19 19l3-3';
+paths.minus='M5 12h14';
+paths.horizontal='M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4';
+paths.vertical='M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4';
+// Purposeful additions: each new picker choice gets a distinct, readable shape.
+const additions={
+ '📦':['package','M3 7l9-5 9 5v10l-9 5-9-5V7ZM3 7l9 5 9-5M12 12v10M7 4l10 5v4'],
+ '🩹':['bandage','M3 9l6-6a3 3 0 0 1 4 0l8 8a3 3 0 0 1 0 4l-6 6a3 3 0 0 1-4 0l-8-8a3 3 0 0 1 0-4ZM7 9l4-4M5 11l4-4M13 19l4-4M15 21l4-4M10 10l4 4M10 14l4-4'],
+ '🕯️':['candle','M8 11h8v11H8ZM12 11V8M12 8c-5-2-2-5 0-7 2 3 5 5 0 7'],
+ '💸':['spending','M2 5h15v14H2ZM12 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0M17 9h6M20 6l3 3-3 3'],
+ '💰':['saving','M7 7q7-5 12 2h3v6h-3l-2 5h-3v-3H9v3H6l-2-7q-4 0-3-4M7 7V3l5 2M11 7h4M17 10h.1'],
+ '🤸':['stretch','M14 4a2 2 0 1 1-4 0 2 2 0 1 1 4 0M12 8v6M4 7l8 3 8-3M12 14l-6 8M12 14l6 8'],
+ '🥾':['hike','M5 3h6v8l4 3 6 2v5H3V11l2-8ZM3 18h18M9 8h4M9 11h4M11 14h4'],
+ '🌧️':['rain','M5 15a5 5 0 0 1 0-10 6 6 0 0 1 11 1 4.5 4.5 0 0 1 2 9M7 18l-1 3M12 18l-1 3M17 18l-1 3'],
+ '⛺':['camp','M2 21 12 3l10 18H2ZM7 21l5-9 5 9M10 2l4 3'],
+ '🎸':['guitar','M13 11l7-8 2 2-8 8M12 9q-5-3-6 3-6 1-3 6 3 6 8 2 3-2 1-6M8 16h.1M18 4l3 3M5 17l2 2'],
+ '🧩':['puzzle','M3 3h6q-2 5 3 5t3-5h6v6q-5-2-5 3t5 3v6h-6q2-5-3-5t-3 5H3v-6q5 2 5-3T3 9V3Z'],
+ '🛠️':['build','M14 7l4-5a6 6 0 0 1-6 8L4 21l-3-3L13 8a6 6 0 0 1 7-6M14 7l-1-5'],
+ '💌':['message','M2 5h20v14H2ZM2 5l10 8L22 5'],
+ '🧑‍🏫':['teach','M3 3h18v13H10M7 7h8M7 10h5M8 17a3 3 0 1 1-6 0 3 3 0 1 1 6 0M1 23v-1a4 4 0 0 1 8 0v1M16 16v5M12 21h8'],
+ '🙏':['gratitude','M12 21V5q-2-4-3 0l-1 8-5 4 3 5 6-3M12 21V5q2-4 3 0l1 8 5 4-3 5-6-3'],
+ '🛑':['boundary','M8 2h8l6 6v8l-6 6H8l-6-6V8l6-6ZM7 12h10'],
+ '🏳️':['letgo','M3 16l4-3 4 2h8q3 0 1 3l-7 4H7l-4-3M12 10V2M8 6l4-4 4 4'],
+ '🚆':['train','M6 2h12q2 0 2 2v13q0 2-2 2H6q-2 0-2-2V4q0-2 2-2ZM4 6h16M4 13h16M12 6v7M8 16h.1M16 16h.1M8 19l-3 3M16 19l3 3'],
+ '🗺️':['map','M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3V5ZM9 2v17M15 5v17'],
+ '🏛️':['museum','M2 8l10-6 10 6H2ZM4 11v7M9 11v7M15 11v7M20 11v7M2 21h20'],
+ '🏫':['school','M3 8l9-6 9 6v14H3ZM10 22v-7h4v7M7 11h.1M17 11h.1M14 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0'],
+ '🎬':['film','M3 3h18v18H3ZM7 3v18M17 3v18M3 8h4M3 15h4M17 8h4M17 15h4M10 8l5 4-5 4V8Z'],
+ '💃':['dance','M14 3a2 2 0 1 1-4 0 2 2 0 1 1 4 0M12 7l-4 4-5-3M12 7l5 4 4-4M12 7v7l-4 5-5 1M12 14l5 4-2 4'],
+ '🎉':['celebrate','M3 21l4-13 9 9-13 4ZM7 8l9 9M12 3l1 3M19 2l-2 5M22 10l-4 1M8 1v2M21 17h1M14 9h.1'],
+ '😴':['tired','M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M6 9h4M14 9h4M14 16a2 2 0 1 1-4 0 2 2 0 1 1 4 0'],
+ '😰':['anxious','M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M6 7l4 1M14 8l4-1M8 11h.1M16 11h.1M8 17l2-1 2 1 2-1 2 1'],
+ '🤔':['thinking','M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M6 7l4-1M14 7h4M8 10h.1M16 10h.1M10 16h6M13 21v-3h4'],
+ '😵‍💫':['overwhelmed','M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M6 7l4 4M6 11l4-4M14 7l4 4M14 11l4-4M8 17q4-3 8 0'],
+ '💔':['heartbreak','M12 21S2 15 2 8c0-6 7-8 10-2 3-6 10-4 10 2 0 7-10 13-10 13ZM12 6l-2 5 4 3-2 4'],
+ '🌈':['hope','M2 21V12a10 10 0 0 1 20 0v9M6 21v-9a6 6 0 0 1 12 0v9M10 21v-9a2 2 0 0 1 4 0v9'],
+ '▶️':['start','M7 3l14 9-14 9V3Z'],
+ '⏸️':['pause','M6 3h4v18H6ZM14 3h4v18h-4Z'],
+ '👣':['smallstep','M8 3C3 0 1 8 5 11c4 1 7-5 3-8ZM4 14h4v5H4ZM18 8c-5-3-7 5-3 8 4 1 7-5 3-8ZM14 19h4v4h-4Z'],
+ '⏳':['waiting','M6 2h12M6 22h12M7 2v4q0 3 5 6-5 3-5 6v4M17 2v4q0 3-5 6 5 3 5 6v4M7 5h10M8 19h8'],
+ '🧭':['direction','M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M16 8l-3 5-5 3 3-5 5-3Z'],
+ '👁️':['notice','M2 12q10-16 20 0-10 16-20 0ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0'],
+ '🪨':['grounding','M3 18l1-7 5-5 8 1 5 7-2 5H7l-4-1ZM9 6l2 7 11 1M11 13l-4 6M2 22h20'],
+ '🪢':['untangle','M2 5c12-8 20 0 15 7-4 6-15 4-13-2 2-7 15-7 16 2 1 8-9 12-14 7M16 19h6M19 16l3 3-3 3'],
+ '🛡️':['courage','M12 2l9 4v6q0 7-9 11-9-4-9-11V6l9-4ZM8 12l3 3 5-6'],
+ '🎯':['focus','M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M18 12a6 6 0 1 1-12 0 6 6 0 1 1 12 0M14 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0'],
+ '💡':['idea','M8 17h8M9 21h6M8 17v-2a7 7 0 1 1 8 0v2M10 10l2 2 2-2M12 12v5'],
+ '🌱':['growth','M12 22V10M12 15Q2 16 2 6q10-1 10 9ZM12 10q0-9 10-8 0 10-10 8Z']
+};
+for(const [key,[name,path]] of Object.entries(additions)){lookup.set(key,name);paths[name]=path}
+export function symbol(key){const name=lookup.get(key)||key;return paths[name]?`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name]}"/></svg>`:oldIcon(name)}
+export {escape};
+export const library=[
+ ['☕','🍵','💧','🍽️','🍳','🍎','🍰','🍷','🛏️','🚿','🪥','💊'],
+ ['🧹','🧺','🏠','🪴','🐾','🛒','📦','🔑','💸','💰','🩹','🕯️'],
+ ['🚶','🏃','🚲','🏋️','🧘','🏊','🌳','☀️','🤸','🥾','🌧️','⛺'],
+ ['💻','📖','✍️','🎧','📷','🎨','🎮','📱','🧠','🎸','🧩','🛠️'],
+ ['👥','💬','📞','💛','🎁','👋','💌','👂','🧑‍🏫','🙏','🛑','🏳️'],
+ ['🚗','✈️','🚌','🚆','🗺️','🏛️','🏫','🎬','💃','🎉','⭐','⚡'],
+ ['🙂','😌','😢','😤','😴','😰','🤔','😵‍💫','👁️','🪨','💔','🌈'],
+ ['▶️','⏸️','👣','🔄','⏳','🧭','🎯','💡','✅','🌱','🪢','🛡️']
+];
+export const tone=key=>Math.max(0,library.findIndex(g=>g.includes(key)));

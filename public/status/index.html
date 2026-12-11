@@ -1,0 +1,10 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f7f8f5"><title>Status</title><script src="/calendar/assets/theme.js"></script><link rel="stylesheet" href="style.css"><script type="module" src="app.js"></script></head><body><main>
+<div id="meters"></div>
+<form id="editor" hidden onsubmit="return false">
+<div class="draft"><div id="preview" aria-live="polite"></div><button type="button" id="back" aria-label="Remove last"></button><textarea id="name" rows="1" maxlength="120" dir="auto" autocomplete="off" enterkeyhint="done" placeholder="Aa" aria-label="Name"></textarea></div>
+<div id="picker"><div id="pgroups" role="group" aria-label="Emoji sections"></div><div id="strip" role="group" aria-label="Emoji. Tap to add."></div></div>
+<footer><div class="kind" id="kind" role="group" aria-label="Kind"></div><button type="button" id="del" aria-label="Delete"></button><button type="button" id="save" aria-label="Save"></button></footer>
+</form>
+<button type="button" id="add" aria-label="Add"></button>
+<p id="status" role="status"></p>
+</main></body></html>

@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#fafbfc">
+  <title>Calendar</title>
+  <script src="/calendar/assets/theme.js"></script>
+  <link rel="icon" href="/calendar/assets/calendar.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/calendar/assets/calendar.css">
+  <script type="module" src="/calendar/assets/calendar.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <div class="topline">
+        <span id="year"></span>
+        <div class="tools">
+        <button id="theme" type="button" class="secondary">Dark mode</button>
+        <button id="device-import" type="button" class="secondary" hidden>Import device emoji</button>
+        <button id="account" class="account" type="button">
+          <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#4285f4" d="M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.8h11a9.5 9.5 0 0 1-4.1 6.2v5.1h6.6c3.9-3.6 6.1-8.8 6.1-15z"/><path fill="#34a853" d="M24 44c5.5 0 10.1-1.8 13.5-4.5l-6.6-5.1c-1.8 1.2-4.1 1.9-6.9 1.9-5.3 0-9.8-3.6-11.4-8.4H5.8V33A20 20 0 0 0 24 44z"/><path fill="#fbbc05" d="M12.6 27.9a12.4 12.4 0 0 1 0-7.8V15H5.8a20 20 0 0 0 0 18z"/><path fill="#ea4335" d="M24 11.7c3 0 5.6 1 7.7 3l5.8-5.8C34 5.7 29.5 4 24 4A20 20 0 0 0 5.8 15l6.8 5.1c1.6-4.8 6.1-8.4 11.4-8.4z"/></svg>
+          <span id="account-label">Sign in with Google</span>
+        </button>
+        </div>
+      </div>
+      <div class="monthbar">
+        <h1 id="month" aria-live="polite"></h1>
+        <nav aria-label="Choose a month">
+          <button id="prev" aria-label="Previous month"><span class="arrow prev"></span><span class="month-label"></span></button>
+          <button id="next" aria-label="Next month"><span class="month-label"></span><span class="arrow next"></span></button>
+        </nav>
+      </div>
+    </header>
+    <div class="weekdays" aria-hidden="true"><span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span></div>
+    <div id="days" class="grid" role="group" aria-label="Days of the month"></div>
+    <div class="bottom-line"><p class="hint">Tap a day to add emoji.<span class="swipe-hint"> Swipe to change months.</span></p><button id="this-month" hidden>Back to this month</button></div>
+    <p id="notice" role="alert" hidden></p>
+  </main>
+  <dialog id="day" aria-labelledby="day-title">
+    <div class="dialog-head">
+      <div><p id="weekday" class="eyebrow"></p><h2 id="day-title"></h2></div>
+      <button class="close" id="close" aria-label="Close day" autofocus>×</button>
+    </div>
+    <div class="section-head"><h3>On this day</h3><span id="remove-hint">Tap to remove one</span><button id="start-merge" class="merge-link" type="button" hidden>Merge</button></div>
+    <div id="merge-bar" hidden>
+      <span id="merge-preview" role="img"></span><span class="merge-help">Pick 2–3 emoji<small>Uses one copy of each pick.</small></span>
+      <button id="cancel-merge" class="merge-link" type="button">Cancel</button><button id="confirm-merge" type="button" disabled>Merge</button>
+    </div>
+    <div id="entries" class="entries"></div>
+    <h3>Pick an emoji</h3>
+    <input id="search" type="search" placeholder="Find emoji" aria-label="Find emoji" autocomplete="off" spellcheck="false">
+    <div id="categories" class="categories" role="group" aria-label="Emoji categories"></div>
+    <div id="palette" class="palette"></div>
+    <p id="feedback" role="status"></p>
+  </dialog>
+  <dialog id="profile" aria-labelledby="profile-title">
+    <div class="dialog-head"><h2 id="profile-title">Your account</h2><button class="close" id="close-profile" aria-label="Close account">×</button></div>
+    <p id="account-name"></p><p class="profile-note">Your calendar is saved to this account.</p>
+    <div id="transfer" hidden><p id="transfer-description"></p><button id="import" class="primary">Add to my account</button></div>
+    <p id="account-feedback" role="status"></p>
+    <button id="signout" class="secondary">Sign out</button>
+  </dialog>
+</body>
+</html>
