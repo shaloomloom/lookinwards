@@ -75,7 +75,7 @@ function commit(fn){
 // ---- time and space
 const LV=[.2,1,8,64];            // pixels per day at each zoom step; the view always rests on one of them
 let lv=1,list=[],minT=0,maxT=0,H=0,lastPaint=-1e9,zooming=false;
-const PADT=70,PADB=190,GROUP=58;
+const PADT=70,PADB=190,GROUP=54;
 const ppd=()=>LV[lv];
 const yOf=t=>PADT+(maxT-t)/D*ppd();
 const tOf=y=>maxT-(y-PADT)/ppd()*D;
@@ -131,14 +131,16 @@ function paint(){
  else{bw.style.top=(H-PADB+20)+'px';const bb=el('button',null,'When were you born?');bb.type='button';bb.onclick=()=>openBirth();bw.append(bb)}
  frag.append(bw);
  // entries, close ones gathered into one marker
- const groups=[];
+ const groups=[],last=[null,null];let side=1;
  for(const e of list){
-  const y=yOf(e.t),g=groups[groups.length-1];
-  if(g&&y-g.y<GROUP)g.items.push(e);else groups.push({y,t:e.t,items:[e]});
+  const y=yOf(e.t);let pick=-1;
+  for(const k of [side,1-side])if(!last[k]||y-last[k].y>=GROUP){pick=k;break}
+  if(pick<0){const k=side;last[k].items.push(e);side=1-side;continue}
+  const g={y,t:e.t,items:[e],side:pick};groups.push(g);last[pick]=g;side=1-pick;
  }
  for(const g of groups){
   if(g.y<y0-80||g.y>y1+80)continue;
-  const first=g.items[0],a=el('button','mk'),many=g.items.length>1;a.type='button';a.style.top=g.y+'px';if(first.c)a.style.setProperty('--c',COLORS[first.c-1]);
+  const first=g.items[0],a=el('button','mk '+(g.side?'r':'l')),many=g.items.length>1;a.type='button';a.style.top=g.y+'px';if(first.c)a.style.setProperty('--c',COLORS[first.c-1]);
   const withImg=g.items.find(e=>e.img);
   if(withImg){const w=el('div','im'),i=document.createElement('img');i.alt='';i.draggable=false;i.src=withImg.img;w.append(i);if(many)w.append(el('span','n',String(g.items.length)));a.append(w)}
   const t=el('div','tx');t.append(el('b',null,fullDate(first.t)));
