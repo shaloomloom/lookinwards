@@ -3,7 +3,7 @@ const $=s=>document.querySelector(s);
 const section=new URLSearchParams(location.search).get('input')||'';
 let owner=null,account=null,items=[],busy=false,editing=null,draft=null,armT=0,colorSel=0,filterC=0,tab='tl',all=[];
 const COLORS=['#d9534f','#e8963a','#dcb83c','#5f9f6e','#4f8fd0','#9b6fc4'];
-const scroller=$('#scroll'),canvas=$('#canvas'),layer=$('#layer'),spine=$('#spine'),CH=400,SIDE=360,D=864e5;
+const scroller=$('#scroll'),canvas=$('#canvas'),layer=$('#layer'),CH=400,SIDE=360,D=864e5;
 const key=()=>'lookinwards-memor:'+owner+':'+section;
 const note=t=>{$('#status').textContent=t||''};
 const keep=()=>{try{localStorage.setItem(key(),JSON.stringify(items));return true}catch{note('Device storage is full.');return false}};
@@ -72,154 +72,175 @@ function commit(fn){
  render();sync();return true;
 }
 
-// ---- time and space
-const LV=[.2,1,8,64];            // pixels per day at each zoom step; the view always rests on one of them
-let lv=1,list=[],minT=0,maxT=0,H=0,lastPaint=-1e9,zooming=false;
-const PADT=70,PADB=190,GROUP=54;
-const ppd=()=>LV[lv];
-const yOf=t=>PADT+(maxT-t)/D*ppd();
-const tOf=y=>maxT-(y-PADT)/ppd()*D;
+// ---- time and space: one line that snakes up the page, right, up, left, up, right...
+// each row is one stretch of time (a decade, a year, a month or a week); zooming picks the stretch
+let lv=1,list=[],minT=0,maxT=0,H=0,lastPaint=-1e9,zooming=false,r0=new Date(),nRows=1,buckets=new Map(),X0=34,X1=356,W=322;
+const ROW=134,PADT=64,PADB=170,MX=34,MS=38,LEVELS=4;
 const pad=n=>String(n).padStart(2,'0');
 const dayValue=t=>{const d=new Date(t);return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};
 const fullDate=t=>new Date(t).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'});
 const el=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!=null)n.textContent=txt;return n};
-
+const AVG=[3652.5*D,365.25*D,30.44*D,7*D];
+function floorUnit(t){const d=new Date(t);
+ if(lv===0)return new Date(Math.floor(d.getFullYear()/10)*10,0,1);
+ if(lv===1)return new Date(d.getFullYear(),0,1);
+ if(lv===2)return new Date(d.getFullYear(),d.getMonth(),1);
+ return new Date(d.getFullYear(),d.getMonth(),d.getDate()-d.getDay());
+}
+function stepUnit(d,k){
+ if(lv===0)return new Date(d.getFullYear()+10*k,0,1);
+ if(lv===1)return new Date(d.getFullYear()+k,0,1);
+ if(lv===2)return new Date(d.getFullYear(),d.getMonth()+k,1);
+ return new Date(d.getFullYear(),d.getMonth(),d.getDate()+7*k);
+}
+const rs=r=>stepUnit(r0,r).getTime();
+function rowOf(t){let g=Math.max(0,Math.floor((t-r0.getTime())/AVG[lv]));while(g>0&&t<rs(g))g--;while(t>=rs(g+1))g++;return g}
+const rowTop=r=>PADT+(nRows-1-r)*ROW;
+const lineY=r=>rowTop(r)+ROW-42;
+const xOf=(r,t)=>{const a=rs(r),f=Math.max(0,Math.min(1,(t-a)/(rs(r+1)-a)));return r%2===0?X0+f*W:X1-f*W};
+const yOf=t=>rowTop(rowOf(t))+ROW/2;
+function tOfXY(x,y){
+ const r=Math.max(0,Math.min(nRows-1,nRows-1-Math.floor((y-PADT)/ROW))),f=Math.max(0,Math.min(1,(r%2===0?x-X0:X1-x)/W)),a=rs(r);
+ return a+f*(rs(r+1)-a);
+}
 function bounds(){
  const now=Date.now(),ny=new Date(now).getFullYear(),b=birthOf();
- let a=b?new Date(b).getFullYear():ny-1,z=ny;
- for(const e of all){const y=new Date(e.t).getFullYear();if(y<a)a=y;if(y>z)z=y}
- minT=new Date(a,0,1).getTime();maxT=new Date(z+6,0,1).getTime();
+ let lo=b||new Date(ny-1,0,1).getTime(),z=ny;
+ for(const e of all){if(e.t<lo)lo=e.t;const y=new Date(e.t).getFullYear();if(y>z)z=y}
+ minT=lo;maxT=new Date(z+6,0,1).getTime();
 }
 function build(){
- bounds();
- H=Math.round(PADT+(maxT-minT)/D*ppd()+PADB);
- canvas.style.height=H+'px';
- const yn=yOf(Date.now());
- spine.replaceChildren();const f=el('i');f.style.top='0';f.style.height=Math.max(0,yn)+'px';spine.append(f);
+ const cw=scroller.clientWidth||390;X0=MX;X1=cw-MX;W=X1-X0;
+ bounds();r0=floorUnit(minT);nRows=rowOf(maxT-1)+1;
+ H=Math.round(PADT+nRows*ROW+PADB);canvas.style.height=H+'px';
+ buckets=new Map();
+ for(const e of list){const r=rowOf(e.t);if(!buckets.has(r))buckets.set(r,[]);buckets.get(r).push(e)}
  lastPaint=-1e9;
 }
-
-// ---- what is on screen right now (only the window around the viewport is drawn)
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function rowTitle(r){
+ const d=new Date(rs(r)),e=new Date(rs(r+1)-1);
+ if(lv===0)return d.getFullYear()+'s';
+ if(lv===1)return String(d.getFullYear());
+ if(lv===2)return d.toLocaleDateString(undefined,{month:'long',year:'numeric'});
+ return d.getDate()+(d.getMonth()!==e.getMonth()?' '+MON[d.getMonth()]:'')+' – '+e.getDate()+' '+MON[e.getMonth()]+(d.getFullYear()!==e.getFullYear()?' '+e.getFullYear():'');
+}
+function ticksOf(r){
+ const s=rs(r),out=[],d=new Date(s);
+ if(lv===0)for(let k=0;k<10;k++){const t=new Date(d.getFullYear()+k,0,1);out.push([t.getTime(),'’'+pad(t.getFullYear()%100),k===0])}
+ else if(lv===1)for(let k=0;k<12;k++)out.push([new Date(d.getFullYear(),k,1).getTime(),MON[k],k===0]);
+ else if(lv===2){const n=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();for(let k=1;k<=n;k++)out.push([new Date(d.getFullYear(),d.getMonth(),k).getTime(),(k===1||k%7===1)&&k<=29?String(k):'',k===1])}
+ else for(let k=0;k<7;k++){const t=new Date(d.getFullYear(),d.getMonth(),d.getDate()+k);out.push([t.getTime(),t.toLocaleDateString(undefined,{weekday:'short',day:'numeric'}),k===0])}
+ return out;
+}
 function paint(){
- const top=scroller.scrollTop,vh=scroller.clientHeight,y0=top-vh,y1=top+2*vh;
- lastPaint=top;
- const tNew=tOf(y0),tOld=tOf(y1),frag=document.createDocumentFragment(),p=ppd();
- const tick=(cls,y,label,labelTop)=>{const t=el('div','tk '+cls);t.style.top=y+'px';if(label){const s=el('span',null,label);s.style.top=labelTop+'px';t.append(s)}frag.append(t)};
- // years: the line above a year, its number just below it
- for(let Y=new Date(tOld).getFullYear()-1;Y<=new Date(tNew).getFullYear()+1;Y++)tick('y',yOf(new Date(Y+1,0,1).getTime()),String(Y),4);
- if(p>=1){
-  const o=new Date(tOld);
-  for(let k=0;k<400;k++){
-   const d=new Date(o.getFullYear(),o.getMonth()-1+k,1);
-   if(d.getMonth()===11&&p<3)tick('m',yOf(d.getTime()),'',0);
-   else tick('m',yOf(d.getTime()),d.toLocaleDateString(undefined,{month:p>=3?'long':'short'}),-17);
-   if(d.getTime()>tNew)break;
+ const top=scroller.scrollTop,vh=scroller.clientHeight;lastPaint=top;
+ const kA=Math.floor((top-vh-PADT)/ROW),kB=Math.floor((top+2*vh-PADT)/ROW);
+ const rLo=Math.max(0,nRows-1-kB),rHi=Math.min(nRows-1,nRows-1-kA);
+ const frag=document.createDocumentFragment(),now=Date.now(),b=birthOf(),bt=b||0;
+ const abs=(cls,l,t,w,h,txt)=>{const n=el('div',cls,txt);n.style.left=l+'px';n.style.top=t+'px';if(w!=null)n.style.width=w+'px';if(h!=null)n.style.height=h+'px';frag.append(n);return n};
+ for(let r=rLo;r<=rHi;r++){
+  const s=rs(r),e=rs(r+1),ly=lineY(r),from=Math.max(s,bt);
+  if(from>=e)continue;
+  // the line itself: solid for the past, dashed for what hasn't happened yet
+  const seg=(ta,tb,cls)=>{if(tb<=ta)return;const xa=xOf(r,ta),xb=xOf(r,tb);abs('ln '+cls,Math.min(xa,xb),ly-1,Math.abs(xb-xa),2)};
+  seg(from,Math.min(e,Math.max(now,from)),'');
+  if(now<e)seg(Math.max(now,from),e,'fu');
+  if(r+1<nRows){const right=r%2===0,c=abs('cn '+(right?'r':'l')+(e>now?' fu':''),right?X1:X0-16,lineY(r+1)-1,16,ROW+2)}
+  // the title of the stretch, and its ticks
+  const tt=abs('rt'+(r%2?' rr':''),r%2?X1-200:X0,ly+25,200,16,rowTitle(r));
+  for(const [t,label,major] of ticksOf(r)){
+   if(t<from)continue;const x=xOf(r,t);
+   abs('tick'+(major?' mj':''),x-.5,ly+2,1,major?8:5);
+   if(label){const l=abs('tl',x-30,ly+9,60,14,label)}
   }
+  if(now>=s&&now<e){abs('nowdot',xOf(r,now)-7,ly-7,14,14);abs('nowtag',xOf(r,now)-20,ly+25,40,14,'Now')}
+  if(b&&b>=s&&b<e){const x=xOf(r,b),bb=abs('born',x-7,ly-7,14,14);bb.onclick=()=>openBirth();const nt=abs('borntag',x-32,ly+22,64,14,'Born')}
  }
- if(p>=24){
-  const o=new Date(tOld);let i=0;const base=new Date(o.getFullYear(),o.getMonth(),o.getDate()-1);
-  for(;i<200;i++){
-   const d=new Date(base.getFullYear(),base.getMonth(),base.getDate()+i),s=d.getTime();
-   tick('d',yOf(s),d.toLocaleDateString(undefined,{weekday:'short',day:'numeric'}),-p/2-7);
-   if(s>tNew)break;
+ if(!b){const bb=abs('bornchip',0,H-PADB+10,null,null,'When were you born?');bb.style.left='50%';bb.style.transform='translateX(-50%)';bb.onclick=()=>openBirth()}
+ // entries on top of the line; close ones go to a second level, then gather into one marker
+ for(let r=rLo;r<=rHi;r++){
+  const es=buckets.get(r);if(!es)continue;
+  const ly=lineY(r),last=[-1e9,-1e9],lastG=[null,null],gs=[];
+  const mine=es.map(e=>({e,x:xOf(r,e.t)})).sort((p,q)=>p.x-q.x);
+  for(const {e,x} of mine){
+   let lane=last[0]<=x-MS?0:last[1]<=x-MS?1:-1;
+   if(lane<0){const g=last[0]>=last[1]?lastG[0]:lastG[1];g.items.push(e);continue}
+   const g={x,r,lane,t:e.t,items:[e]};gs.push(g);last[lane]=x;lastG[lane]=g;
   }
- }
- // now, and the day of birth
- const yn=yOf(Date.now()),nl=el('div','nowline');nl.style.top=yn+'px';nl.append(el('b',null,'Now'));frag.append(nl);
- const b=birthOf(),bw=el('div','born');
- if(b){bw.style.top=yOf(b)+'px';const bb=el('button',null,'Born '+fullDate(b));bb.type='button';bb.onclick=()=>openBirth();bw.append(bb)}
- else{bw.style.top=(H-PADB+20)+'px';const bb=el('button',null,'When were you born?');bb.type='button';bb.onclick=()=>openBirth();bw.append(bb)}
- frag.append(bw);
- // entries, close ones gathered into one marker
- const groups=[],last=[null,null];let side=1;
- for(const e of list){
-  const y=yOf(e.t);let pick=-1;
-  for(const k of [side,1-side])if(!last[k]||y-last[k].y>=GROUP){pick=k;break}
-  if(pick<0){const k=side;last[k].items.push(e);side=1-side;continue}
-  const g={y,t:e.t,items:[e],side:pick};groups.push(g);last[pick]=g;side=1-pick;
- }
- for(const g of groups){
-  if(g.y<y0-80||g.y>y1+80)continue;
-  const first=g.items[0],a=el('button','mk '+(g.side?'r':'l')),many=g.items.length>1;a.type='button';a.style.top=g.y+'px';if(first.c)a.style.setProperty('--c',COLORS[first.c-1]);
-  const withImg=g.items.find(e=>e.img);
-  if(withImg){const w=el('div','im'),i=document.createElement('img');i.alt='';i.draggable=false;i.src=withImg.img;w.append(i);if(many)w.append(el('span','n',String(g.items.length)));a.append(w)}
-  const t=el('div','tx');t.append(el('b',null,fullDate(first.t)));
-  const line=g.items.find(e=>e.x);if(line)t.append(el('p',null,line.x));
-  if(many&&!withImg)t.append(el('span','n solo','+'+(g.items.length-1)));
-  a.append(t);a.onclick=()=>tapGroup(g);frag.append(a);
+  for(const g of gs){
+   const first=g.items[0],many=g.items.length>1,withImg=g.items.find(i=>i.img),col=g.items.find(i=>i.c);
+   const top=ly-12-34-g.lane*42;
+   const st=el('div','st');st.style.left=g.x+'px';st.style.top=(top+34)+'px';st.style.height=(ly-top-34)+'px';frag.append(st);
+   const a=el('button','mk'+(withImg?' ph':' dot'));a.type='button';a.style.left=(g.x-17)+'px';a.style.top=top+'px';
+   if(col)a.style.setProperty('--c',COLORS[col.c-1]);
+   if(withImg){const i=document.createElement('img');i.alt='';i.draggable=false;i.src=withImg.img;a.append(i)}else a.append(el('i'));
+   if(many)a.append(el('span','n',String(g.items.length)));
+   a.onclick=()=>tapGroup(g,top);frag.append(a);
+  }
  }
  layer.replaceChildren(frag);
 }
 function render(){
- const keepT=canvas.clientHeight?tOf(scroller.scrollTop+scroller.clientHeight/2):0;
+ const cw=scroller.clientWidth,keepT=canvas.clientHeight?tOfXY(cw/2,scroller.scrollTop+scroller.clientHeight/2):0;
  all=read();list=filterC?all.filter(e=>e.c===filterC):all;build();
  if(keepT)scroller.scrollTop=yOf(keepT)-scroller.clientHeight/2;
  paint();drawChip();if(tab==='sn'&&!document.activeElement?.classList?.contains('nm'))drawSince();
 }
 let ticking=false;
 scroller.addEventListener('scroll',()=>{if(ticking||zooming)return;ticking=true;requestAnimationFrame(()=>{ticking=false;if(Math.abs(scroller.scrollTop-lastPaint)>scroller.clientHeight*.35)paint()})},{passive:true});
-addEventListener('resize',()=>{paint()});
-function toNow(smooth){scroller.scrollTo({top:Math.max(0,yOf(Date.now())-scroller.clientHeight*.3),behavior:smooth?'smooth':'auto'});setTimeout(paint,smooth?450:0)}
+addEventListener('resize',()=>{const cw=scroller.clientWidth;if(cw&&Math.abs(cw-(X1+MX))>1){render()}else paint()});
+function toNow(smooth){scroller.scrollTo({top:Math.max(0,yOf(Date.now())-scroller.clientHeight*.4),behavior:smooth?'smooth':'auto'});setTimeout(paint,smooth?450:0)}
 $('#now').onclick=()=>toNow(true);
 
-// ---- zoom: pinch or the two buttons; it always settles on one of the steps
-function settle(L,yA,tA,midY,from){
- zooming=true;
- canvas.style.transformOrigin='0 '+yA+'px';
- canvas.classList.add('pinch');
- canvas.style.transition='transform .2s ease';
- canvas.style.transform='scaleY('+(LV[L]/ppd())+')';
+// ---- zoom: pinch or the two buttons; it always settles on one of the four steps
+function settle(L,tA,midY){
+ if(zooming)return;zooming=true;
+ layer.style.transition='opacity .12s ease';layer.style.opacity='0';
  setTimeout(()=>{
-  canvas.style.transition='';canvas.style.transform='';canvas.style.transformOrigin='';canvas.classList.remove('pinch');
-  lv=L;build();scroller.scrollTop=yOf(tA)-midY;paint();zooming=false;
- },210);
+  layer.style.transition='';layer.style.transform='';layer.style.transformOrigin='';
+  lv=L;build();scroller.scrollTop=yOf(tA)-midY;paint();
+  requestAnimationFrame(()=>{layer.style.transition='opacity .16s ease';layer.style.opacity='1';setTimeout(()=>{layer.style.transition='';zooming=false},170)});
+ },130);
 }
-function zoomBy(d,midY){
- const L=Math.max(0,Math.min(LV.length-1,lv+d));if(L===lv||zooming)return;
- midY=midY??scroller.clientHeight/2;const yA=scroller.scrollTop+midY;
- settle(L,yA,tOf(yA),midY);
+function zoomBy(d,midY,midX){
+ const L=Math.max(0,Math.min(LEVELS-1,lv+d));if(L===lv||zooming)return;
+ midY=midY??scroller.clientHeight/2;midX=midX??scroller.clientWidth/2;
+ settle(L,tOfXY(midX,scroller.scrollTop+midY),midY);
 }
 $('#zin').onclick=()=>zoomBy(1);$('#zout').onclick=()=>zoomBy(-1);
 let pin=null;
 const dist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
 scroller.addEventListener('touchstart',e=>{
  if(e.touches.length===2&&!zooming){
-  const midY=(e.touches[0].clientY+e.touches[1].clientY)/2,yA=scroller.scrollTop+midY;
-  pin={d0:dist(e.touches),s:1,yA,tA:tOf(yA),midY};
-  scroller.style.overflowY='hidden';
-  canvas.style.transformOrigin='0 '+yA+'px';canvas.classList.add('pinch');
+  const midY=(e.touches[0].clientY+e.touches[1].clientY)/2,midX=(e.touches[0].clientX+e.touches[1].clientX)/2,yA=scroller.scrollTop+midY;
+  pin={d0:dist(e.touches),s:1,yA,midY,midX,tA:tOfXY(midX,yA)};
+  scroller.style.overflowY='hidden';layer.style.transformOrigin=midX+'px '+yA+'px';
  }
 },{passive:true});
 scroller.addEventListener('touchmove',e=>{
- if(!pin)return;
- if(e.touches.length<2)return;
+ if(!pin||e.touches.length<2)return;
  e.preventDefault();
- const lo=LV[0]/ppd()*.8,hi=LV[LV.length-1]/ppd()*1.25;
- pin.s=Math.max(lo,Math.min(hi,dist(e.touches)/pin.d0));
- canvas.style.transform='scaleY('+pin.s+')';
+ pin.s=Math.max(.55,Math.min(1.8,dist(e.touches)/pin.d0));
+ layer.style.transform='scale('+pin.s+')';layer.style.opacity=String(1-Math.min(.6,Math.abs(Math.log(pin.s))));
 },{passive:false});
 function endPin(e){
  if(!pin||e.touches.length>=2)return;
  scroller.style.overflowY='';
- const P=pin;pin=null;let L=lv,best=1e9;
- LV.forEach((v,i)=>{const d=Math.abs(Math.log(v/(ppd()*P.s)));if(d<best){best=d;L=i}});
- canvas.classList.remove('pinch');
- if(L===lv){
-  canvas.style.transition='transform .18s ease';canvas.style.transform='scaleY(1)';zooming=true;
-  setTimeout(()=>{canvas.style.transition='';canvas.style.transform='';canvas.style.transformOrigin='';zooming=false},190);
-  return;
- }
- settle(L,P.yA,P.tA,P.midY);
+ const P=pin;pin=null;let L=lv;if(P.s>1.25)L=lv+1;else if(P.s<.8)L=lv-1;L=Math.max(0,Math.min(LEVELS-1,L));
+ if(L===lv){layer.style.transition='transform .15s ease,opacity .15s ease';layer.style.transform='';layer.style.opacity='1';setTimeout(()=>{layer.style.transition='';layer.style.transformOrigin=''},160);return}
+ settle(L,P.tA,P.midY);
 }
 scroller.addEventListener('touchend',endPin,{passive:true});scroller.addEventListener('touchcancel',endPin,{passive:true});
 let wheelT=0;
-scroller.addEventListener('wheel',e=>{if(!e.ctrlKey)return;e.preventDefault();const n=Date.now();if(n-wheelT<350)return;wheelT=n;zoomBy(e.deltaY<0?1:-1,e.clientY)},{passive:false});
+scroller.addEventListener('wheel',e=>{if(!e.ctrlKey)return;e.preventDefault();const n=Date.now();if(n-wheelT<350)return;wheelT=n;zoomBy(e.deltaY<0?1:-1,e.clientY,e.clientX)},{passive:false});
 
-function tapGroup(g){
+function tapGroup(g,top){
  if(g.items.length===1){openPop(g.items[0].id);return}
- if(lv<LV.length-1){const midY=g.y-scroller.scrollTop;zoomBy(1,Math.max(60,Math.min(scroller.clientHeight-120,midY)));return}
- const pk=$('#pick');pk.replaceChildren(...g.items.map(e=>{const b=el('button');b.type='button';b.append(el('small',null,new Date(e.t).toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'})),document.createTextNode(e.x||'Photo'));b.onclick=()=>{closeAll();openPop(e.id)};return b}));
- pk.style.top=Math.max(10,Math.min(scroller.clientHeight-40-g.items.length*38,g.y-scroller.scrollTop-10))+'px';
+ const midY=top+17-scroller.scrollTop;
+ if(lv<LEVELS-1){zoomBy(1,Math.max(80,Math.min(scroller.clientHeight-160,midY)),g.x);return}
+ const pk=$('#pick');pk.replaceChildren(...g.items.map(e=>{const b=el('button');b.type='button';b.append(el('small',null,new Date(e.t).toLocaleDateString(undefined,{weekday:'short',day:'numeric'})),document.createTextNode(e.x||'Photo'));b.onclick=()=>{closeAll();openPop(e.id)};return b}));
+ pk.style.top=Math.max(70,Math.min(scroller.clientHeight-60-g.items.length*38,midY+30))+'px';
  pk.hidden=false;$('#veil').hidden=false;
 }
 
