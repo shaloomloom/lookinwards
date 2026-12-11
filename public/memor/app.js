@@ -399,7 +399,7 @@ function session(user){
  try{items=JSON.parse(localStorage.getItem(key()))||[]}catch{items=[]}
  if(migrate())keep();
  note('');lv=1;filterC=0;all=read();list=all;build();toNow(false);paint();drawChip();$('#hint').hidden=!!all.length;
- if(first||user){first=false;let asked=false;try{asked=!!localStorage.getItem(key()+':asked')}catch{}if(!birthOf()&&!asked&&!list.length)setTimeout(()=>{if(!birthOf())openBirth()},500)}
+ if(first||user){first=false;let asked=false;try{asked=!!localStorage.getItem(key()+':asked')}catch{}if(!birthOf()&&!asked)setTimeout(()=>{if(!birthOf())openBirth()},500)}
  sync();
 }
 list=[];build();toNow(false);paint();watchAccount(session);
