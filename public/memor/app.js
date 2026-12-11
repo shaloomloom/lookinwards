@@ -1,7 +1,8 @@
 import {watchAccount} from '/shared.js';
 const $=s=>document.querySelector(s);
 const section=new URLSearchParams(location.search).get('input')||'';
-let owner=null,account=null,items=[],busy=false,editing=null,draft=null,armT=0,colorSel=0,filterC=0,tab='tl',all=[];
+let owner=null,account=null,items=[],busy=false,editing=null,draft=null,armT=0,colorSel=0,tab='tl',all=[];
+const sel=new Set();
 const COLORS=['#d9534f','#e8963a','#dcb83c','#5f9f6e','#4f8fd0','#9b6fc4'];
 const scroller=$('#scroll'),canvas=$('#canvas'),layer=$('#layer'),CH=400,SIDE=360,D=864e5;
 const key=()=>'lookinwards-memor:'+owner+':'+section;
@@ -179,7 +180,7 @@ function paint(){
 }
 function render(){
  const cw=scroller.clientWidth,keepT=canvas.clientHeight?tOfXY(cw/2,scroller.scrollTop+scroller.clientHeight/2):0;
- all=read();list=filterC?all.filter(e=>e.c===filterC):all;build();
+ all=read();for(const c of [...sel])if(!all.some(e=>e.c===c))sel.delete(c);list=sel.size?all.filter(e=>sel.has(e.c)):all;build();
  if(keepT)scroller.scrollTop=yOf(keepT)-scroller.clientHeight/2;
  paint();drawChip();if(tab==='sn')drawSince();$('#hint').hidden=!!all.length;
 }
@@ -321,28 +322,19 @@ function gapText(ms){
  if(d<730){const n=Math.floor(d/30.44);return n+(n===1?' month':' months')}
  return Math.floor(d/365.25)+' years';
 }
-let sinceC=0;
 function drawSince(){
  const now=Date.now(),box=$('#since'),y=box.scrollTop;
- const mine=all.filter(e=>e.c&&e.t<=now),used=[...new Set(mine.map(e=>e.c))].sort();
- if(sinceC&&!used.includes(sinceC))sinceC=0;
+ const mine=all.filter(e=>e.c&&e.t<=now&&(!sel.size||sel.has(e.c)));
  if(!mine.length){box.replaceChildren(el('p','none','Color an entry and it shows up here.'));return}
- const bar=el('div','sf');
- if(used.length>1)for(const c of [0,...used]){
-  const b=el('button','sc'+(c===sinceC?' on':''));b.type='button';
-  if(c){b.style.setProperty('--c',COLORS[c-1]);b.append(el('i'))}else b.textContent='All';
-  b.onclick=()=>{sinceC=c;drawSince()};bar.append(b);
- }
  const g=el('div','sg');
  for(const e of mine){
-  if(sinceC&&e.c!==sinceC)continue;
   const t=el('button','tile'+(e.img?' ph':''));t.type='button';t.style.setProperty('--c',COLORS[e.c-1]);
   if(e.img){const i=document.createElement('img');i.alt='';i.draggable=false;i.src=e.img;t.append(i);t.append(el('span','cd'))}
   else if(e.x)t.append(el('span','tt',e.x));
   t.append(el('span','ag',gapText(now-e.t)));
   t.onclick=()=>openPop(e.id);g.append(t);
  }
- box.replaceChildren(...(used.length>1?[bar,g]:[g]));box.scrollTop=y;
+ box.replaceChildren(g);box.scrollTop=y;
 }
 function setTab(t){
  tab=t;$('#tl').classList.toggle('on',t==='tl');$('#sn').classList.toggle('on',t==='sn');
@@ -351,10 +343,13 @@ function setTab(t){
  drawChip();
 }
 function drawChip(){
- const b=$('#chipf');b.hidden=!(filterC&&tab==='tl');if(b.hidden)return;
- b.style.setProperty('--c',COLORS[filterC-1]);b.replaceChildren(el('i'),document.createTextNode(cname(filterC)||'Only this color'),document.createTextNode(' ×'));
+ const b=$('#chipf'),used=[...new Set(all.filter(e=>e.c).map(e=>e.c))].sort();
+ b.hidden=!used.length;if(b.hidden)return;
+ const mk=c=>{const n=el('button','sc'+((c?sel.has(c):!sel.size)?' on':''));n.type='button';
+  if(c){n.style.setProperty('--c',COLORS[c-1]);n.append(el('i'))}else n.textContent='All';
+  n.onclick=()=>{if(!c)sel.clear();else if(sel.has(c))sel.delete(c);else sel.add(c);render()};return n};
+ b.replaceChildren(...[0,...used].map(mk));
 }
-$('#chipf').onclick=()=>{filterC=0;render();drawChip()};
 $('#tl').onclick=()=>setTab('tl');$('#sn').onclick=()=>setTab('sn');
 setInterval(()=>{if(tab==='sn'&&$('#pop').hidden)drawSince()},60000);
 
@@ -380,7 +375,7 @@ function session(user){
  account=user;owner=user?.uid||'device';closeAll();
  try{items=JSON.parse(localStorage.getItem(key()))||[]}catch{items=[]}
  if(migrate())keep();
- note('');lv=1;filterC=0;all=read();list=all;build();toNow(false);paint();drawChip();$('#hint').hidden=!!all.length;
+ note('');lv=1;sel.clear();all=read();list=all;build();toNow(false);paint();drawChip();$('#hint').hidden=!!all.length;
  sync();
 }
 list=[];build();toNow(false);paint();watchAccount(session);

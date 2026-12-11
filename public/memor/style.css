@@ -77,21 +77,22 @@ input{font:inherit;color:inherit;font-size:16px}
 #tabs{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:9;display:flex;padding:3px;border-radius:999px;background:var(--surf);box-shadow:0 2px 10px rgba(0,0,0,.14),0 0 0 1px var(--line)}
 #tabs button{padding:6px 16px;border-radius:999px;font-size:13px;color:var(--mut)}
 #tabs button.on{background:var(--ink);color:var(--bg)}
-#chipf{position:fixed;top:54px;left:50%;transform:translateX(-50%);z-index:9;display:flex;align-items:center;gap:8px;padding:5px 12px;border-radius:999px;background:var(--surf);box-shadow:0 2px 10px rgba(0,0,0,.14),0 0 0 1px var(--line);font-size:12px;color:var(--mut)}
+#chipf{position:fixed;top:54px;left:50%;transform:translateX(-50%);z-index:9;display:flex;gap:8px;max-width:calc(100% - 16px)}
 #chipf[hidden]{display:none}
-#chipf i,.sw{display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--c)}
+.sw{display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--c)}
+#chipf .sc{background:var(--surf);box-shadow:0 2px 8px rgba(0,0,0,.14),0 0 0 1px var(--line)}
+#chipf .sc.on{background:var(--ink)}
 #cols{display:flex;justify-content:space-between;padding:0 2px}
 #cols button{width:30px;height:30px;border-radius:50%;display:grid;place-items:center}
 #cols button i{width:20px;height:20px;border-radius:50%;background:var(--c);display:block}
 #cols button.none i{background:none;box-shadow:inset 0 0 0 2px var(--line)}
 #cols button.on{box-shadow:0 0 0 2px var(--ink)}
-#since{position:fixed;inset:0;z-index:6;overflow-y:auto;background:var(--bg);padding:64px 16px 120px;-webkit-overflow-scrolling:touch}
+#since{position:fixed;inset:0;z-index:6;overflow-y:auto;background:var(--bg);padding:108px 16px 120px;-webkit-overflow-scrolling:touch}
 #since[hidden]{display:none}
 
 .pop.up{bottom:auto;top:64px}
 #hint{position:fixed;left:0;right:0;bottom:calc(34px + env(safe-area-inset-bottom));margin:0;text-align:center;font-size:13px;color:var(--mut);pointer-events:none;z-index:5}
 #hint[hidden]{display:none}
-.sf{position:sticky;top:-64px;z-index:2;display:flex;gap:8px;justify-content:center;margin:-12px auto 12px;padding:8px 0 10px;background:var(--bg)}
 .sc{min-width:34px;height:34px;padding:0 12px;border-radius:999px;background:var(--btn);color:var(--mut);font-size:13px;display:grid;place-items:center}
 .sc.on{background:var(--ink);color:var(--bg)}
 .sc i{display:block;width:16px;height:16px;border-radius:50%;background:var(--c)}
