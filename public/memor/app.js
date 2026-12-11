@@ -23,7 +23,7 @@ const hid=s=>{const h=c53('m|'+s,1)+c53('m|'+s,7);return `${h.slice(0,8)}-${h.sl
 const SETTINGS=hid('settings');
 
 // ---- rows {id,text,at,t,gone,dirty}
-//  n: an entry {t when, x line, pc/pv/ic its photo}   i: a piece of a photo {c owner, v, i, p}   s: settings {b birth}
+//  n: an entry {t when, x line, pc/pv/ic its photo}   i: a piece of a photo {c owner, v, i, p}   s: settings
 //  m, e: what the earlier Memor tiles stored; they are turned into entries once
 const cache=new Map();
 const info=r=>{const k=r.id+':'+r.t;if(!cache.has(k)){let v=null;try{v=JSON.parse(r.text)}catch{}cache.set(k,v)}return cache.get(k)};
@@ -63,7 +63,6 @@ function read(){
  return out.sort((a,b)=>b.t-a.t||b.at-a.at);
 }
 const settings=()=>{const r=items.find(r=>r.id===SETTINGS&&!r.gone),v=r&&info(r);return v&&v.k==='s'?v:{k:'s'}};
-function birthOf(){return settings().b||0}
 const cname=c=>(settings().n||{})[c]||'';
 function commit(fn){
  const before=JSON.stringify(items);
@@ -104,10 +103,9 @@ function tOfXY(x,y){
  return a+f*(rs(r+1)-a);
 }
 function bounds(){
- const now=Date.now(),ny=new Date(now).getFullYear(),b=birthOf();
- let lo=b||new Date(ny-1,0,1).getTime(),z=ny;
- for(const e of all){if(e.t<lo)lo=e.t;const y=new Date(e.t).getFullYear();if(y>z)z=y}
- minT=lo;maxT=new Date(z+6,0,1).getTime();
+ let lo=new Date(1800,0,1).getTime(),hi=new Date(2301,0,1).getTime();
+ for(const e of all){if(e.t<lo)lo=new Date(new Date(e.t).getFullYear()-5,0,1).getTime();if(e.t>=hi)hi=new Date(new Date(e.t).getFullYear()+6,0,1).getTime()}
+ minT=lo;maxT=hi;
 }
 function build(){
  const cw=scroller.clientWidth||390;X0=MX;X1=cw-MX;W=X1-X0;
@@ -137,7 +135,7 @@ function paint(){
  const top=scroller.scrollTop,vh=scroller.clientHeight;lastPaint=top;
  const kA=Math.floor((top-vh-PADT)/ROW),kB=Math.floor((top+2*vh-PADT)/ROW);
  const rLo=Math.max(0,nRows-1-kB),rHi=Math.min(nRows-1,nRows-1-kA);
- const frag=document.createDocumentFragment(),now=Date.now(),b=birthOf(),bt=b||0;
+ const frag=document.createDocumentFragment(),now=Date.now(),bt=0;
  const abs=(cls,l,t,w,h,txt)=>{const n=el('div',cls,txt);n.style.left=l+'px';n.style.top=t+'px';if(w!=null)n.style.width=w+'px';if(h!=null)n.style.height=h+'px';frag.append(n);return n};
  for(let r=rLo;r<=rHi;r++){
   const s=rs(r),e=rs(r+1),ly=lineY(r),from=Math.max(s,bt);
@@ -155,9 +153,7 @@ function paint(){
    if(label){const l=abs('tl',x-30,ly+9,60,14,label)}
   }
   if(now>=s&&now<e){abs('nowdot',xOf(r,now)-7,ly-7,14,14);abs('nowtag',xOf(r,now)-20,ly+25,40,14,'Now')}
-  if(b&&b>=s&&b<e){const x=xOf(r,b),bb=abs('born',x-7,ly-7,14,14);bb.onclick=()=>openBirth();const nt=abs('borntag',x-32,ly+22,64,14,'Born')}
  }
- if(!b){const bb=abs('bornchip',0,H-PADB+10,null,null,'When were you born?');bb.style.left='50%';bb.style.transform='translateX(-50%)';bb.onclick=()=>openBirth()}
  // entries on top of the line; close ones go to a second level, then gather into one marker
  for(let r=rLo;r<=rHi;r++){
   const es=buckets.get(r);if(!es)continue;
@@ -261,7 +257,7 @@ async function squareJpeg(file){
 
 // ---- the small card by the plus button: add or change one entry
 function closeAll(){
- $('#pop').hidden=true;$('#birth').hidden=true;$('#pick').hidden=true;$('#veil').hidden=true;
+ $('#pop').hidden=true;$('#pick').hidden=true;$('#veil').hidden=true;
  editing=null;draft=null;clearTimeout(armT);
 }
 function openPop(id,at,ay){
@@ -362,19 +358,6 @@ $('#chipf').onclick=()=>{filterC=0;render();drawChip()};
 $('#tl').onclick=()=>setTab('tl');$('#sn').onclick=()=>setTab('sn');
 setInterval(()=>{if(tab==='sn'&&$('#pop').hidden)drawSince()},60000);
 
-// ---- birth date
-function openBirth(){
- closeAll();const b=birthOf();
- $('#bd').value=b?dayValue(b):'';$('#bd').max=dayValue(Date.now());
- $('#birth').hidden=false;$('#veil').hidden=false;
-}
-$('#bcancel').onclick=()=>{try{localStorage.setItem(key()+':asked','1')}catch{}closeAll()};
-$('#birth').onsubmit=ev=>{
- ev.preventDefault();const v=$('#bd').value;if(!v)return;
- const [Y,M,Dd]=v.split('-').map(Number),b=new Date(Y,M-1,Dd,12,0).getTime();
- if(commit(()=>put(SETTINGS,{...settings(),k:'s',b},undefined))){closeAll();setTimeout(()=>scroller.scrollTo({top:Math.max(0,yOf(b)-scroller.clientHeight*.5),behavior:'smooth'}),30)}
-};
-
 // ---- sync, the same list the Appreciation and Check-in sections use
 async function sync(){
  if(!account||busy)return;busy=true;const user=account,cur=owner;
@@ -387,19 +370,17 @@ async function sync(){
    const map=new Map(data.items.map(i=>[i.id,i]));
    for(const i of items)if(i.dirty){const s=map.get(i.id);if(!s||s.t<i.t)map.set(i.id,i)}
    const nx=[...map.values()],changed=JSON.stringify(nx)!==JSON.stringify(items);
-   items=nx;const moved=migrate();keep();if((changed||moved)&&$('#pop').hidden&&$('#birth').hidden&&!zooming)render();note('');
+   items=nx;const moved=migrate();keep();if((changed||moved)&&$('#pop').hidden&&!zooming)render();note('');
    more=items.some(i=>i.dirty);
   }
  }catch{if(owner===cur)note('Saved on this device. Not synced yet.')}
  busy=false;if(owner!==cur)sync();
 }
-let first=true;
 function session(user){
  account=user;owner=user?.uid||'device';closeAll();
  try{items=JSON.parse(localStorage.getItem(key()))||[]}catch{items=[]}
  if(migrate())keep();
  note('');lv=1;filterC=0;all=read();list=all;build();toNow(false);paint();drawChip();$('#hint').hidden=!!all.length;
- if(first||user){first=false;let asked=false;try{asked=!!localStorage.getItem(key()+':asked')}catch{}if(!birthOf()&&!asked)setTimeout(()=>{if(!birthOf())openBirth()},500)}
  sync();
 }
 list=[];build();toNow(false);paint();watchAccount(session);
