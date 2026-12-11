@@ -2,23 +2,33 @@ import {watchAccount} from '/shared.js';
 const $=s=>document.querySelector(s);
 const section=new URLSearchParams(location.search).get('input')||'';
 let owner=null,account=null,items=[],busy=false,filter='',editing=null,draft=null,armT=0;
-const river=$('#river'),CH=400,SIDE=360,D=864e5;
+const river=$('#river'),scroller=$('#scroll'),CH=400,SIDE=360,D=864e5;
 const key=()=>'lookinwards-memor:'+owner+':'+section;
 const note=t=>{$('#status').textContent=t||''};
 const keep=()=>{try{localStorage.setItem(key(),JSON.stringify(items));return true}catch{note('Device storage is full.');return false}};
 
 // ---- follow the Look Inwards shell, light or dark
-function shellDark(){
+const NUM=s=>(s.match(/[\d.]+/g)||[]).map(Number),LUM=c=>(.299*c[0]+.587*c[1]+.114*c[2])/255;
+function shell(){
+ const r={dark:matchMedia('(prefers-color-scheme:dark)').matches,bg:'',ink:''};
  try{
   if(parent!==window){
-   const d=parent.document,cs=e=>parent.getComputedStyle(e),num=s=>(s.match(/[\d.]+/g)||[]).map(Number),lum=c=>(.299*c[0]+.587*c[1]+.114*c[2])/255;
-   for(const el of [d.body,d.documentElement]){const c=num(cs(el).backgroundColor);if(c.length>=3&&(c.length<4||c[3]>.5))return lum(c)<.5}
-   const t=num(cs(d.body).color);if(t.length>=3)return lum(t)>.5;
+   const d=parent.document,cs=e=>parent.getComputedStyle(e);
+   for(const el of [d.getElementById('inwards-header'),d.body,d.documentElement]){
+    if(!el)continue;const col=cs(el).backgroundColor,c=NUM(col);
+    if(c.length>=3&&(c.length<4||c[3]>.5)){r.bg=col;r.dark=LUM(c)<.5;break}
+   }
+   const t=cs(d.body).color,tc=NUM(t);if(tc.length>=3){r.ink=t;if(!r.bg)r.dark=LUM(tc)>.5}
   }
  }catch{}
- return matchMedia('(prefers-color-scheme:dark)').matches;
+ return r;
 }
-const theme=()=>{const m=shellDark()?'dark':'light';if(document.documentElement.dataset.theme!==m)document.documentElement.dataset.theme=m};
+function theme(){
+ const s=shell(),root=document.documentElement,m=s.dark?'dark':'light';
+ if(root.dataset.theme!==m)root.dataset.theme=m;
+ if(s.bg)root.style.setProperty('--bg',s.bg);else root.style.removeProperty('--bg');
+ if(s.ink)root.style.setProperty('--ink',s.ink);else root.style.removeProperty('--ink');
+}
 theme();setInterval(theme,600);
 try{const mo=new MutationObserver(theme);for(const el of [parent.document.documentElement,parent.document.body])mo.observe(el,{attributes:true})}catch{}
 
@@ -82,6 +92,7 @@ function gapText(ms){
  if(d<730){const n=Math.floor(d/30.44);return n+(n===1?' month':' months')}
  const n=Math.floor(d/365.25);return n+' years';
 }
+const space=ms=>Math.round(Math.min(220,Math.max(24,26*Math.log2(1+ms/D/3))));
 const pad=n=>String(n).padStart(2,'0');
 const dayValue=t=>{const d=new Date(t);return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};
 const dayLabel=t=>new Date(t).toLocaleDateString(undefined,{day:'numeric',month:'short'});
@@ -100,39 +111,40 @@ async function squareJpeg(file){
 
 // ---- the river
 function render(){
- const y0=scrollY,all=read(),threads=[...new Set(all.map(e=>e.g).filter(Boolean))];
+ const y0=scroller.scrollTop,all=read(),threads=[...new Set(all.map(e=>e.g).filter(Boolean))];
  if(filter&&!threads.includes(filter))filter='';
  const list=filter?all.filter(e=>e.g===filter):all,now=Date.now();
  const yrs=[...new Set(all.map(e=>new Date(e.t).getFullYear()))];
  $('#years').replaceChildren(...yrs.map(y=>{const b=document.createElement('button');b.type='button';b.className='chip';b.dataset.y=y;b.textContent=y;b.onclick=()=>{const h=river.querySelector(`.mh[data-y="${y}"]`);if(h)h.scrollIntoView({behavior:'smooth',block:'start'})};return b}));
  const tn=$('#threads');tn.hidden=!threads.length;
- tn.replaceChildren(...(threads.length?['',...threads]:[]).map(g=>{const b=document.createElement('button');b.type='button';b.className='chip'+(g===filter?' on':'');b.textContent=g||'All';b.onclick=()=>{filter=g;render();scrollTo(0,0)};return b}));
+ tn.replaceChildren(...(threads.length?['',...threads]:[]).map(g=>{const b=document.createElement('button');b.type='button';b.className='chip'+(g===filter?' on':'');b.textContent=g||'All';b.onclick=()=>{filter=g;render();scroller.scrollTop=0};return b}));
  document.documentElement.style.setProperty('--rail',$('#rail').offsetHeight+'px');
  const frag=document.createDocumentFragment(),el=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!=null)n.textContent=txt;return n};
  if(!list.length){
   const e=el('div','empty'),b=el('button');b.type='button';b.setAttribute('aria-label','Add');b.innerHTML='<svg viewBox="0 0 24 24"><path d="M4 8h3l1.500-2h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.200"/></svg>';b.onclick=()=>openSheet();e.append(b);frag.append(e);
  }else{
   const first=el('div','now',now-list[0].t>=36e5?gapText(now-list[0].t):'Now');frag.append(first);
+  if(now-list[0].t>=2*D){const g=el('div','gap');g.style.height=space(now-list[0].t)+'px';frag.append(g)}
   let prev=null,mk='';
   for(const e of list){
    const d=new Date(e.t),k=d.getFullYear()+'-'+d.getMonth();
+   if(prev&&prev.t-e.t>=2*D){const g=el('div','gap',prev.t-e.t>=7*D?gapText(prev.t-e.t):'');g.style.height=space(prev.t-e.t)+'px';frag.append(g)}
    if(k!==mk){mk=k;const h=el('h2','mh',monthLabel(e.t));h.dataset.y=d.getFullYear();frag.append(h)}
-   else if(prev&&prev.t-e.t>=7*D)frag.append(el('div','gap',gapText(prev.t-e.t)));
    const a=el('article','en'+(e.img?'':' nophoto'));a.dataset.id=e.id;
    if(e.img){const w=el('div','im'),i=document.createElement('img');i.alt='';i.draggable=false;i.src=e.img;w.append(i);a.append(w)}
    const t=el('div','tx');t.append(el('b',null,dayLabel(e.t)));if(e.x)t.append(el('p',null,e.x));if(e.g)t.append(el('em',null,e.g));a.append(t);
    a.onclick=()=>openSheet(e.id);frag.append(a);prev=e;
   }
  }
- river.replaceChildren(frag);scrollTo(0,y0);mark();
+ river.replaceChildren(frag);scroller.scrollTop=y0;mark();
 }
 function mark(){
  const hs=[...river.querySelectorAll('.mh')],line=($('#rail').offsetHeight)+6;let y=hs.length?hs[0].dataset.y:'';
  for(const h of hs){if(h.getBoundingClientRect().top<=line+4)y=h.dataset.y;else break}
- if(hs.length&&innerHeight+scrollY>=document.documentElement.scrollHeight-4)y=hs[hs.length-1].dataset.y;
+ if(hs.length&&scroller.scrollTop+scroller.clientHeight>=scroller.scrollHeight-4)y=hs[hs.length-1].dataset.y;
  for(const c of $('#years').children)c.classList.toggle('on',c.dataset.y===y);
 }
-let ticking=false;addEventListener('scroll',()=>{if(ticking)return;ticking=true;requestAnimationFrame(()=>{ticking=false;mark()})},{passive:true});
+let ticking=false;scroller.addEventListener('scroll',()=>{if(ticking)return;ticking=true;requestAnimationFrame(()=>{ticking=false;mark()})},{passive:true});
 
 // ---- the sheet: add or change one entry
 function openSheet(id){

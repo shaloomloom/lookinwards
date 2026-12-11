@@ -2,7 +2,8 @@
 :root[data-theme=dark]{--bg:#0e0f10;--surf:#1a1c1e;--ph:#2a2d2f;--ink:#ecebe7;--mut:#7f8488;--line:rgba(255,255,255,.16);--btn:rgba(255,255,255,.09);--acc:#8fb09c;--onacc:#0e0f10;color-scheme:dark}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,-apple-system,sans-serif;overscroll-behavior:none}
-body{min-height:100vh}
+html,body{height:100%;overflow:hidden}
+#scroll{position:fixed;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;-webkit-user-select:none;user-select:none}
 svg{display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 img{-webkit-user-drag:none}
@@ -27,10 +28,11 @@ input{font:inherit;color:inherit;font-size:16px}
 .tx p{margin:3px 0 0;font-size:15px;overflow-wrap:anywhere}
 .tx em{display:inline-block;margin-top:6px;font-style:normal;font-size:12px;color:var(--mut)}
 .en.nophoto .tx{padding-bottom:2px}
-.gap,.now{position:relative;padding:6px 0 10px 52px;font-size:12px;color:var(--mut)}
-.now{padding-top:12px}
+.gap,.now{position:relative;padding:0 0 0 52px;font-size:12px;color:var(--mut)}
+.gap{display:flex;align-items:center;min-height:24px}
+.now{padding-top:12px;padding-bottom:10px}
 .now::before{content:"";position:absolute;left:14px;top:16px;width:18px;height:18px;border-radius:50%;border:2px solid var(--acc);background:var(--bg)}
-.gap::before{content:"";position:absolute;left:19px;top:11px;width:8px;height:8px;border-radius:50%;background:var(--bg);border:2px solid var(--line)}
+.gap::before{content:"";position:absolute;left:19px;top:50%;margin-top:-4px;width:8px;height:8px;border-radius:50%;background:var(--bg);border:2px solid var(--line)}
 .empty{display:grid;place-items:center;min-height:55vh;padding-left:14px}
 .empty button{width:88px;height:88px;border-radius:50%;background:var(--btn);color:var(--mut);display:grid;place-items:center}
 .empty svg{width:34px;height:34px}
