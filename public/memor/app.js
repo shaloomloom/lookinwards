@@ -136,7 +136,7 @@ function paint(){
  const top=scroller.scrollTop,vh=scroller.clientHeight;lastPaint=top;
  const kA=Math.floor((top-1.6*vh-PADT)/ROW),kB=Math.floor((top+2.6*vh-PADT)/ROW);
  const rLo=Math.max(0,nRows-1-kB),rHi=Math.min(nRows-1,nRows-1-kA);
- const frag=document.createDocumentFragment(),now=Date.now(),bt=0;
+ const frag=document.createDocumentFragment(),now=Date.now(),bt=-Infinity;
  const abs=(cls,l,t,w,h,txt)=>{const n=el('div',cls,txt);n.style.left=l+'px';n.style.top=t+'px';if(w!=null)n.style.width=w+'px';if(h!=null)n.style.height=h+'px';frag.append(n);return n};
  for(let r=rLo;r<=rHi;r++){
   const s=rs(r),e=rs(r+1),ly=lineY(r),from=Math.max(s,bt);
