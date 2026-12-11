@@ -134,7 +134,7 @@ function ticksOf(r){
 }
 function paint(){
  const top=scroller.scrollTop,vh=scroller.clientHeight;lastPaint=top;
- const kA=Math.floor((top-vh-PADT)/ROW),kB=Math.floor((top+2*vh-PADT)/ROW);
+ const kA=Math.floor((top-1.6*vh-PADT)/ROW),kB=Math.floor((top+2.6*vh-PADT)/ROW);
  const rLo=Math.max(0,nRows-1-kB),rHi=Math.min(nRows-1,nRows-1-kA);
  const frag=document.createDocumentFragment(),now=Date.now(),bt=0;
  const abs=(cls,l,t,w,h,txt)=>{const n=el('div',cls,txt);n.style.left=l+'px';n.style.top=t+'px';if(w!=null)n.style.width=w+'px';if(h!=null)n.style.height=h+'px';frag.append(n);return n};
@@ -185,7 +185,10 @@ function render(){
  paint();drawChip();if(tab==='sn')drawSince();$('#hint').hidden=!!all.length;
 }
 let ticking=false;
-scroller.addEventListener('scroll',()=>{if(ticking||zooming)return;ticking=true;requestAnimationFrame(()=>{ticking=false;if(Math.abs(scroller.scrollTop-lastPaint)>scroller.clientHeight*.35)paint()})},{passive:true});
+const maybePaint=()=>{if(Math.abs(scroller.scrollTop-lastPaint)>scroller.clientHeight*.4)paint()};
+scroller.addEventListener('scroll',()=>{if(ticking)return;ticking=true;requestAnimationFrame(()=>{ticking=false;maybePaint()})},{passive:true});
+setInterval(maybePaint,250);
+scroller.addEventListener('touchend',()=>setTimeout(maybePaint,50),{passive:true});
 addEventListener('resize',()=>{const cw=scroller.clientWidth;if(cw&&Math.abs(cw-(X1+MX))>1){render()}else paint()});
 function toNow(smooth){scroller.scrollTo({top:Math.max(0,yOf(Date.now())-scroller.clientHeight*.4),behavior:smooth?'smooth':'auto'});setTimeout(paint,smooth?450:0)}
 $('#now').onclick=()=>toNow(true);
@@ -195,9 +198,10 @@ function settle(L,tA,midY){
  if(zooming)return;zooming=true;
  layer.style.transition='opacity .12s ease';layer.style.opacity='0';
  setTimeout(()=>{
-  layer.style.transition='';layer.style.transform='';layer.style.transformOrigin='';
-  lv=L;build();scroller.scrollTop=yOf(tA)-midY;paint();
-  requestAnimationFrame(()=>{layer.style.transition='opacity .16s ease';layer.style.opacity='1';setTimeout(()=>{layer.style.transition='';zooming=false},170)});
+  try{layer.style.transition='';layer.style.transform='';layer.style.transformOrigin='';
+  lv=L;build();scroller.scrollTop=yOf(tA)-midY;paint()}catch(e){}
+  layer.style.transition='opacity .16s ease';layer.style.opacity='1';
+  setTimeout(()=>{layer.style.transition='';zooming=false;maybePaint()},180);
  },130);
 }
 function zoomBy(d,midY,midX){
