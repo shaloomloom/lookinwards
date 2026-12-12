@@ -316,14 +316,15 @@ function drawCols(){
 }
 function setPic(src){
  const i=$('#pic-img');i.hidden=!src;if(src)i.src=src;else i.removeAttribute('src');
- $('#rm').hidden=!src;$('#pic svg').style.display=src?'none':'';
+ $('#rm').hidden=!src;$('#stk').hidden=!src;$('#pic svg').style.display=src?'none':'';
 }
 $('#pic').onclick=()=>{$('#file').value='';$('#file').click()};
 $('#file').onchange=async()=>{
  const f=$('#file').files[0];if(!f)return;
- try{const w=await squareJpeg(f,480);$('#err').textContent='';openEd(w,s=>{draft.img=s;setPic(s)})}catch{$('#err').textContent='Could not read that photo.'}
+ try{const s=await squareJpeg(f);draft.img=s;draft.big=await squareJpeg(f,480).catch(()=>'');setPic(s);$('#err').textContent=''}catch{$('#err').textContent='Could not read that photo.'}
 };
-$('#rm').onclick=()=>{draft.img='';setPic('')};
+$('#rm').onclick=()=>{draft.img='';draft.big='';setPic('')};
+$('#stk').onclick=()=>{const cur=draft.img!==undefined?draft.img:editing?.img;const src=draft.big||cur;if(src)openEd(src,s=>{draft.img=s;draft.big='';setPic(s)})};
 $('#cp').onclick=()=>{
  const e=editing;if(!e)return;
  editing=null;draft={img:e.img||''};
