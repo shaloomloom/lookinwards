@@ -265,12 +265,13 @@ async function squareJpeg(file){
  return cv.toDataURL('image/jpeg',.55);
 }
 // photos saved before are made smaller too, a few at a time, once
-let shrinking=false;
+let shrinking=false;const tried=new Set();
 async function shrink(){
  if(shrinking||!$('#pop').hidden)return;shrinking=true;
  try{
-  const todo=read().filter(e=>e.img&&e.ic>20).slice(0,4);
+  const todo=read().filter(e=>e.img&&e.ic>20&&!tried.has(e.id)).slice(0,4);
   for(const e of todo){
+   tried.add(e.id);
    const img=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=e.img});
    if((img.naturalWidth||img.width)<=SIDE)continue;
    const cv=document.createElement('canvas');cv.width=cv.height=SIDE;cv.getContext('2d').drawImage(img,0,0,SIDE,SIDE);
