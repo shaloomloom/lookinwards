@@ -76,7 +76,7 @@ function commit(fn){
 // ---- time and space: one line that snakes up the page, right, up, left, up, right...
 // each row is one stretch of time (a decade, a year, a month or a week); zooming picks the stretch
 let lv=1,list=[],minT=0,maxT=0,H=0,lastPaint=-1e9,zooming=false,r0=new Date(),nRows=1,buckets=new Map(),X0=34,X1=356,W=322;
-const ROW=134,PADT=64,PADB=170,MX=34,MS=38,LEVELS=4;
+const ROW=134,PADT=64,PADB=170,MX=34,MS=30,LEVELS=4;
 const pad=n=>String(n).padStart(2,'0');
 const dayValue=t=>{const d=new Date(t);return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};
 const fullDate=t=>new Date(t).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'});
@@ -159,18 +159,22 @@ function paint(){
  // entries on top of the line; close ones go to a second level, then gather into one marker
  for(let r=rLo;r<=rHi;r++){
   const es=buckets.get(r);if(!es)continue;
-  const ly=lineY(r),last=[-1e9,-1e9],lastG=[null,null],gs=[];
+  const ly=lineY(r),last=[-1e9,-1e9,-1e9],lastG=[null,null,null],gs=[];
   const mine=es.map(e=>({e,x:xOf(r,e.t)})).sort((p,q)=>p.x-q.x);
   for(const {e,x} of mine){
-   let lane=last[0]<=x-MS?0:last[1]<=x-MS?1:-1;
-   if(lane<0){const g=last[0]>=last[1]?lastG[0]:lastG[1];g.items.push(e);continue}
-   const g={x,r,lane,t:e.t,items:[e]};gs.push(g);last[lane]=x;lastG[lane]=g;
+   let lane=last[0]<=x-MS?0:last[1]<=x-MS?1:last[2]<=x-MS?2:-1,px=x;
+   if(lane<0){ // crowded: slide along the line to the nearest free spot
+    lane=0;if(last[1]<last[lane])lane=1;if(last[2]<last[lane])lane=2;
+    px=last[lane]+MS;
+    if(px>Math.min(X1,x+MS*4)){let b=0;if(last[1]>last[b])b=1;if(last[2]>last[b])b=2;lastG[b].items.push(e);continue}
+   }
+   const g={x:px,r,lane,t:e.t,items:[e]};gs.push(g);last[lane]=px;lastG[lane]=g;
   }
   for(const g of gs){
    const first=g.items[0],many=g.items.length>1,withImg=g.items.find(i=>i.img),col=g.items.find(i=>i.c);
-   const top=ly-12-34-g.lane*42;
-   const st=el('div','st');st.style.left=g.x+'px';st.style.top=(top+34)+'px';st.style.height=(ly-top-34)+'px';frag.append(st);
-   const a=el('button','mk'+(withImg?' ph':' dot'));a.type='button';a.style.left=(g.x-17)+'px';a.style.top=top+'px';
+   const top=ly-5-28-g.lane*29;
+   const st=el('div','st');st.style.left=g.x+'px';st.style.top=(top+28)+'px';st.style.height=(ly-top-28)+'px';frag.append(st);
+   const a=el('button','mk'+(withImg?' ph':' dot'));a.type='button';a.style.left=(g.x-14)+'px';a.style.top=top+'px';
    if(col)a.style.setProperty('--c',COLORS[col.c-1]);
    if(withImg){const i=document.createElement('img');i.alt='';i.draggable=false;i.src=withImg.img;a.append(i)}else a.append(el('i'));
    if(many)a.append(el('span','n',String(g.items.length)));
@@ -242,8 +246,8 @@ function addAt(r,x,y){
  openPop(null,Math.round(a+f*(rs(r+1)-a)),y);
 }
 function tapGroup(g,top){
- if(g.items.length===1){openPop(g.items[0].id,null,top+17-scroller.scrollTop);return}
- const midY=top+17-scroller.scrollTop;
+ if(g.items.length===1){openPop(g.items[0].id,null,top+14-scroller.scrollTop);return}
+ const midY=top+14-scroller.scrollTop;
  if(lv<LEVELS-1){zoomBy(1,Math.max(80,Math.min(scroller.clientHeight-160,midY)),g.x);return}
  const pk=$('#pick');pk.replaceChildren(...g.items.map(e=>{const b=el('button');b.type='button';b.append(el('small',null,new Date(e.t).toLocaleDateString(undefined,{weekday:'short',day:'numeric'})),document.createTextNode(e.x||'Photo'));b.onclick=()=>{closeAll();openPop(e.id)};return b}));
  pk.style.top=Math.max(70,Math.min(scroller.clientHeight-60-g.items.length*38,midY+30))+'px';
