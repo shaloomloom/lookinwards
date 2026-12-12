@@ -318,10 +318,9 @@ function setPic(src){
  const i=$('#pic-img');i.hidden=!src;if(src)i.src=src;else i.removeAttribute('src');
  $('#rm').hidden=!src;$('#pic svg').style.display=src?'none':'';
 }
-$('#pic').onclick=()=>{$('#file').value='';$('#file').click()};
 $('#file').onchange=async()=>{
  const f=$('#file').files[0];if(!f)return;
- try{const s=await squareJpeg(f);draft.img=s;setPic(s);$('#err').textContent=''}catch{$('#err').textContent='Could not read that photo.'}
+ try{const s=await squareJpeg(f);draft.img=s;setPic(s);$('#err').textContent='';$('#file').value='';$('#pop').requestSubmit()}catch{$('#err').textContent='Could not read that photo.'}
 };
 $('#rm').onclick=()=>{draft.img='';setPic('')};
 $('#cancel').onclick=closeAll;$('#veil').onclick=closeAll;
