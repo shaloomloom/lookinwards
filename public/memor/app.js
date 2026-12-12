@@ -257,12 +257,12 @@ async function decode(file){
  const url=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(file)});
  return await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=url});
 }
-async function squareJpeg(file){
- const src=await decode(file);
- const w=src.width||src.naturalWidth,h=src.height||src.naturalHeight,s=Math.min(w,h),side=Math.min(SIDE,s);
+async function squareJpeg(file,big){
+ const src=await decode(file),lim=big||SIDE;
+ const w=src.width||src.naturalWidth,h=src.height||src.naturalHeight,s=Math.min(w,h),side=Math.min(lim,s);
  const cv=document.createElement('canvas');cv.width=cv.height=side;
  cv.getContext('2d').drawImage(src,(w-s)/2,(h-s)/2,s,s,0,0,side,side);
- return cv.toDataURL('image/jpeg',.55);
+ return cv.toDataURL('image/jpeg',big?.85:.55);
 }
 // photos saved before are made smaller too, a few at a time, once
 let shrinking=false;const tried=new Set();
@@ -301,7 +301,7 @@ function openPop(id,at,ay){
  draft={img:undefined};const e=editing;
  $('#x').value=e?.x||'';$('#d').value=dayValue(e?e.t:(at||Date.now()));$('#pop').classList.toggle('up',ay!=null&&ay>scroller.clientHeight*.45);
  setPic(e?.img||'');$('#err').textContent='';
- $('#del').hidden=!e;$('#del').classList.remove('armed');
+ $('#del').hidden=!e;$('#cp').hidden=!e;$('#del').classList.remove('armed');
  colorSel=e?(e.c||0):4;drawCols();
  $('#pop').hidden=false;$('#veil').hidden=false;
  if(!e)setTimeout(()=>{try{$('#x').focus({preventScroll:true})}catch{}},30);
@@ -317,9 +317,55 @@ function setPic(src){
 $('#pic').onclick=()=>{$('#file').value='';$('#file').click()};
 $('#file').onchange=async()=>{
  const f=$('#file').files[0];if(!f)return;
- try{const s=await squareJpeg(f);draft.img=s;setPic(s);$('#err').textContent=''}catch{$('#err').textContent='Could not read that photo.'}
+ try{const w=await squareJpeg(f,480);$('#err').textContent='';openEd(w,s=>{draft.img=s;setPic(s)})}catch{$('#err').textContent='Could not read that photo.'}
 };
 $('#rm').onclick=()=>{draft.img='';setPic('')};
+$('#cp').onclick=()=>{
+ const e=editing;if(!e)return;
+ editing=null;draft={img:e.img||''};
+ $('#d').value=dayValue(Date.now());$('#del').hidden=true;$('#cp').hidden=true;
+ $('#err').textContent='Copy: pick a date, then save.';
+ $('#pop').classList.remove('up');
+};
+// ---- stickers on a photo, like in WhatsApp
+const EMO='❤️ 😂 😍 😎 🥰 😭 🥳 😴 🤔 🔥 ✨ 🎉 💯 👍 👏 🙏 💪 🌈 ☀️ 🌙 ⭐ 🌸 🌴 🌊 🏖️ ⛰️ 🍕 🍺 ☕ 🎂 🎁 💍 🎓 ✈️ 🚗 🏠 🐶 🐱 🎶 📸'.split(' ');
+let edDone=null,edSrc='',stk=[],selS=null;
+function openEd(src,done){
+ edDone=done;edSrc=src;stk=[];selS=null;$('#edimg').src=src;$('#ed').hidden=false;
+ $('#pal').replaceChildren(...EMO.map(m=>{const b=el('button',null,m);b.type='button';b.onclick=()=>{const o={m,x:.5,y:.5,s:.28};stk.push(o);selS=o;drawStk()};return b}));
+ drawStk();
+}
+function drawStk(){
+ const st=$('#stage'),w=st.clientWidth;
+ st.querySelectorAll('.stk').forEach(n=>n.remove());
+ for(const o of stk){
+  const n=el('span','stk'+(o===selS?' on':''),o.m);n.style.left=o.x*100+'%';n.style.top=o.y*100+'%';n.style.fontSize=o.s*w+'px';
+  n.onpointerdown=ev=>{
+   ev.preventDefault();ev.stopPropagation();selS=o;st.querySelectorAll('.stk').forEach(k=>k.classList.remove('on'));n.classList.add('on');syncTools();
+   n.setPointerCapture(ev.pointerId);
+   const r=st.getBoundingClientRect(),dx=ev.clientX-(r.left+o.x*r.width),dy=ev.clientY-(r.top+o.y*r.height);
+   n.onpointermove=e2=>{o.x=Math.max(0,Math.min(1,(e2.clientX-dx-r.left)/r.width));o.y=Math.max(0,Math.min(1,(e2.clientY-dy-r.top)/r.height));n.style.left=o.x*100+'%';n.style.top=o.y*100+'%'};
+   n.onpointerup=n.onpointercancel=()=>{n.onpointermove=null};
+  };
+  st.append(n);
+ }
+ syncTools();
+}
+function syncTools(){for(const id of ['#edm','#edp','#edx'])$(id).disabled=!selS}
+$('#stage').onpointerdown=()=>{selS=null;drawStk()};
+$('#edm').onclick=()=>{if(selS){selS.s=Math.max(.08,selS.s/1.2);drawStk()}};
+$('#edp').onclick=()=>{if(selS){selS.s=Math.min(1,selS.s*1.2);drawStk()}};
+$('#edx').onclick=()=>{if(selS){stk=stk.filter(o=>o!==selS);selS=null;drawStk()}};
+$('#edc').onclick=()=>{$('#ed').hidden=true;edDone=null};
+$('#edk').onclick=async()=>{
+ try{
+  const img=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=edSrc});
+  const cv=document.createElement('canvas');cv.width=cv.height=SIDE;const c=cv.getContext('2d');
+  c.drawImage(img,0,0,SIDE,SIDE);c.textAlign='center';c.textBaseline='middle';
+  for(const o of stk){c.font=Math.round(o.s*SIDE)+'px serif';c.fillText(o.m,o.x*SIDE,o.y*SIDE)}
+  const f=edDone;$('#ed').hidden=true;edDone=null;if(f)f(cv.toDataURL('image/jpeg',.6));
+ }catch{$('#err').textContent='Could not use that photo.'}
+};
 $('#cancel').onclick=closeAll;$('#veil').onclick=closeAll;
 $('#del').onclick=()=>{
  const b=$('#del');
@@ -372,7 +418,7 @@ function drawSince(){
 }
 function setTab(t){
  tab=t;$('#tl').classList.toggle('on',t==='tl');$('#sn').classList.toggle('on',t==='sn');
- $('#since').hidden=t!=='sn';$('#now').style.display=$('#zoom').style.display=t==='sn'?'none':'';$('#scroll').style.visibility=t==='sn'?'hidden':'';
+ $('#since').hidden=t!=='sn';$('#sadd').hidden=t!=='sn';$('#now').style.display=$('#zoom').style.display=t==='sn'?'none':'';$('#scroll').style.visibility=t==='sn'?'hidden':'';
  if(t==='sn'){closeAll();drawSince()}
  drawChip();
 }
@@ -386,6 +432,7 @@ function drawChip(){
 }
 $('#tl').onclick=()=>setTab('tl');$('#sn').onclick=()=>setTab('sn');
 setInterval(()=>{if(tab==='sn'&&$('#pop').hidden)drawSince()},60000);
+$('#sadd').onclick=()=>openPop(null,Date.now(),null);
 
 // ---- sync, the same list the Appreciation and Check-in sections use
 async function sync(){
