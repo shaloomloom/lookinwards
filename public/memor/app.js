@@ -305,7 +305,7 @@ function openPop(id,at,ay){
  draft={img:undefined};const e=editing;
  $('#x').value=e?.x||'';$('#d').value=dayValue(e?e.t:(at||Date.now()));$('#pop').classList.toggle('up',ay!=null&&ay>scroller.clientHeight*.45);
  setPic(e?.img||'');$('#err').textContent='';
- $('#del').hidden=!e;$('#cp').hidden=!e;$('#del').classList.remove('armed');
+ $('#del').hidden=!e;$('#del').classList.remove('armed');
  colorSel=e?(e.c||0):4;drawCols();
  $('#pop').hidden=false;$('#veil').hidden=false;
  if(!e)setTimeout(()=>{try{$('#x').focus({preventScroll:true})}catch{}},30);
@@ -321,75 +321,9 @@ function setPic(src){
 $('#pic').onclick=()=>{$('#file').value='';$('#file').click()};
 $('#file').onchange=async()=>{
  const f=$('#file').files[0];if(!f)return;
- try{const w=await squareJpeg(f,480);$('#err').textContent='';openEd(w,s=>{draft.img=s;draft.big='';setPic(s)})}catch{$('#err').textContent='Could not read that photo.'}
+ try{const s=await squareJpeg(f);draft.img=s;setPic(s);$('#err').textContent=''}catch{$('#err').textContent='Could not read that photo.'}
 };
-$('#rm').onclick=()=>{draft.img='';draft.big='';setPic('')};
-$('#cp').onclick=()=>{
- const e=editing;if(!e)return;
- editing=null;draft={img:e.img||''};
- $('#d').value=dayValue(Date.now());$('#del').hidden=true;$('#cp').hidden=true;
- $('#err').textContent='Copy: pick a date, then save.';
- $('#pop').classList.remove('up');
-};
-// ---- stickers on a photo, like in WhatsApp
-const EMO='❤️ 😂 😍 😎 🥰 😭 🥳 😴 🤔 🔥 ✨ 🎉 💯 👍 👏 🙏 💪 🌈 ☀️ 🌙 ⭐ 🌸 🌴 🌊 🏖️ ⛰️ 🍕 🍺 ☕ 🎂 🎁 💍 🎓 ✈️ 🚗 🏠 🐶 🐱 🎶 📸'.split(' ');
-let edDone=null,edSrc='',stk=[],selS=null;
-function openEd(src,done){
- edDone=done;edSrc=src;stk=[];selS=null;$('#edimg').src=src;$('#ed').hidden=false;$('#pal').hidden=true;
- $('#pal').replaceChildren(...EMO.map(m=>{const b=el('button',null,m);b.type='button';b.onclick=()=>{const o={m,x:.5,y:.5,s:.3};stk.push(o);selS=o;$('#pal').hidden=true;drawStk()};return b}));
- drawStk();
-}
-function sizeStk(n,o){n.style.left=o.x*100+'%';n.style.top=o.y*100+'%';n.style.fontSize=o.s*$('#stage').clientWidth+'px'}
-function drawStk(){
- const st=$('#stage');
- st.querySelectorAll('.stk').forEach(n=>n.remove());
- for(const o of stk){const n=el('span','stk'+(o===selS?' on':''),o.m);n.o=o;sizeStk(n,o);st.append(n)}
- syncTools();
-}
-function pickS(o){selS=o;$('#stage').querySelectorAll('.stk').forEach(n=>n.classList.toggle('on',n.o===o));syncTools()}
-function syncTools(){$('#edx').hidden=!selS}
-// drag with one finger, resize with two (touch), or drag with the mouse
-{
- const st=$('#stage');let mode=null,d0=0,s0=1,ox=0,oy=0,node=null;
- const dist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
- const grab=(x,y,target)=>{
-  $('#pal').hidden=true;
-  const n=target&&target.closest?target.closest('.stk'):null;
-  if(!n){pickS(null);mode=null;return}
-  node=n;pickS(n.o);const r=st.getBoundingClientRect();ox=x-(r.left+n.o.x*r.width);oy=y-(r.top+n.o.y*r.height);mode='drag';
- };
- const move=(x,y)=>{
-  if(mode!=='drag'||!node)return;const r=st.getBoundingClientRect(),o=node.o;
-  o.x=Math.max(0,Math.min(1,(x-ox-r.left)/r.width));o.y=Math.max(0,Math.min(1,(y-oy-r.top)/r.height));sizeStk(node,o);
- };
- st.addEventListener('touchstart',e=>{
-  e.preventDefault();
-  if(e.touches.length>=2&&selS){mode='pinch';d0=dist(e.touches);s0=selS.s;return}
-  if(e.touches.length===1)grab(e.touches[0].clientX,e.touches[0].clientY,e.target);
- },{passive:false});
- st.addEventListener('touchmove',e=>{
-  e.preventDefault();
-  if(mode==='pinch'&&e.touches.length>=2&&selS&&node){selS.s=Math.max(.08,Math.min(1.2,s0*dist(e.touches)/d0));sizeStk(node,selS)}
-  else if(e.touches.length===1)move(e.touches[0].clientX,e.touches[0].clientY);
- },{passive:false});
- st.addEventListener('touchend',e=>{e.preventDefault();if(!e.touches.length)mode=null;else if(e.touches.length===1&&mode==='pinch'){mode='drag';const r=st.getBoundingClientRect(),o=node.o,t=e.touches[0];ox=t.clientX-(r.left+o.x*r.width);oy=t.clientY-(r.top+o.y*r.height)}},{passive:false});
- st.addEventListener('touchcancel',()=>{mode=null});
- st.addEventListener('mousedown',e=>{e.preventDefault();grab(e.clientX,e.clientY,e.target)});
- addEventListener('mousemove',e=>{if(mode==='drag')move(e.clientX,e.clientY)});
- addEventListener('mouseup',()=>{if(mode==='drag')mode=null});
-}
-$('#edo').onclick=()=>{$('#pal').hidden=!$('#pal').hidden};
-$('#edx').onclick=()=>{if(selS){stk=stk.filter(o=>o!==selS);selS=null;drawStk()}};
-$('#edc').onclick=()=>{$('#ed').hidden=true;edDone=null};
-$('#edk').onclick=async()=>{
- try{
-  const img=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=edSrc});
-  const cv=document.createElement('canvas');cv.width=cv.height=SIDE;const c=cv.getContext('2d');
-  c.drawImage(img,0,0,SIDE,SIDE);c.textAlign='center';c.textBaseline='middle';
-  for(const o of stk){c.font=Math.round(o.s*SIDE)+'px serif';c.fillText(o.m,o.x*SIDE,o.y*SIDE)}
-  const f=edDone;$('#ed').hidden=true;edDone=null;if(f)f(cv.toDataURL('image/jpeg',.6));
- }catch{$('#err').textContent='Could not use that photo.'}
-};
+$('#rm').onclick=()=>{draft.img='';setPic('')};
 $('#cancel').onclick=closeAll;$('#veil').onclick=closeAll;
 $('#del').onclick=()=>{
  const b=$('#del');
