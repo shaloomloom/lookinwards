@@ -4,10 +4,11 @@ const section=new URLSearchParams(location.search).get('input')||'';
 let owner=null,account=null,items=[],busy=false,editing=null,draft=null,armT=0,colorSel=0,tab='tl',all=[];
 const sel=new Set();
 const COLORS=['#d9534f','#e8963a','#dcb83c','#5f9f6e','#4f8fd0','#9b6fc4'];
-const scroller=$('#scroll'),canvas=$('#canvas'),layer=$('#layer'),CH=400,SIDE=360,D=864e5;
+const scroller=$('#scroll'),canvas=$('#canvas'),layer=$('#layer'),CH=400,SIDE=240,D=864e5;
 const key=()=>'lookinwards-memor:'+owner+':'+section;
 const note=t=>{$('#status').textContent=t||''};
-const keep=()=>{try{localStorage.setItem(key(),JSON.stringify(items));return true}catch{note('Device storage is full.');return false}};
+let storeFull=false;
+const keep=()=>{try{localStorage.setItem(key(),JSON.stringify(items));storeFull=false;return true}catch{storeFull=true;note('Device storage is full.');return false}};
 
 // ---- follow the Look Inwards shell, light or dark (same palette as the shell)
 function theme(){
@@ -250,15 +251,43 @@ function tapGroup(g,top){
 }
 
 // ---- photos: cropped square and small, so they fit the synced rows
+async function decode(file){
+ try{return await createImageBitmap(file,{imageOrientation:'from-image'})}catch{}
+ try{return await createImageBitmap(file)}catch{}
+ const url=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(file)});
+ return await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=url});
+}
 async function squareJpeg(file){
- let src;
- try{src=await createImageBitmap(file,{imageOrientation:'from-image'})}
- catch{src=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=URL.createObjectURL(file)})}
+ const src=await decode(file);
  const w=src.width||src.naturalWidth,h=src.height||src.naturalHeight,s=Math.min(w,h),side=Math.min(SIDE,s);
  const cv=document.createElement('canvas');cv.width=cv.height=side;
  cv.getContext('2d').drawImage(src,(w-s)/2,(h-s)/2,s,s,0,0,side,side);
- return cv.toDataURL('image/jpeg',.6);
+ return cv.toDataURL('image/jpeg',.55);
 }
+// photos saved before are made smaller too, a few at a time, once
+let shrinking=false;
+async function shrink(){
+ if(shrinking||!$('#pop').hidden)return;shrinking=true;
+ try{
+  const todo=read().filter(e=>e.img&&e.ic>20).slice(0,4);
+  for(const e of todo){
+   const img=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=e.img});
+   if((img.naturalWidth||img.width)<=SIDE)continue;
+   const cv=document.createElement('canvas');cv.width=cv.height=SIDE;cv.getContext('2d').drawImage(img,0,0,SIDE,SIDE);
+   const p=cv.toDataURL('image/jpeg',.55).split(',')[1],n=Math.ceil(p.length/CH);
+   if(n>=e.ic)continue;
+   const shared=read().some(o=>o.id!==e.id&&o.pc===e.pc&&o.pv===e.pv);
+   commit(()=>{
+    const pv=(e.pc===e.id?e.pv:0)+1,now=Date.now();
+    for(let i=0;i<n;i++)put(hid(e.id+'|'+pv+'|'+i),{k:'i',c:e.id,v:pv,i,p:p.slice(i*CH,(i+1)*CH)},now);
+    put(e.id,{k:'n',t:e.t,x:e.x,pc:e.id,pv,ic:n,c:e.c},e.at);
+    if(!shared)for(const r of items){if(r.gone)continue;const v=info(r);if(v&&v.k==='i'&&v.c===e.pc&&v.v===e.pv)put(r.id,{k:'x'},r.at,1)}
+   });
+  }
+ }catch{}
+ shrinking=false;
+}
+setInterval(()=>{if(account||owner)shrink()},4000);
 
 // ---- the small card by the plus button: add or change one entry
 function closeAll(){
@@ -272,7 +301,7 @@ function openPop(id,at,ay){
  $('#x').value=e?.x||'';$('#d').value=dayValue(e?e.t:(at||Date.now()));$('#pop').classList.toggle('up',ay!=null&&ay>scroller.clientHeight*.45);
  setPic(e?.img||'');$('#err').textContent='';
  $('#del').hidden=!e;$('#del').classList.remove('armed');
- colorSel=e?.c||0;drawCols();
+ colorSel=e?(e.c||0):4;drawCols();
  $('#pop').hidden=false;$('#veil').hidden=false;
  if(!e)setTimeout(()=>{try{$('#x').focus({preventScroll:true})}catch{}},30);
 }
@@ -314,7 +343,7 @@ $('#pop').onsubmit=ev=>{
   }
   put(id,{k:'n',t,x,pc,pv,ic,c:colorSel},e?.at);
  });
- if(ok){const tt=t;closeAll();const y=yOf(tt),top=scroller.scrollTop;if(y<top+40||y>top+scroller.clientHeight-120)scroller.scrollTo({top:Math.max(0,y-scroller.clientHeight*.4),behavior:'smooth'})}else $('#err').textContent='Could not save on this device.';
+ if(ok){const tt=t;closeAll();const y=yOf(tt),top=scroller.scrollTop;if(y<top+40||y>top+scroller.clientHeight-120)scroller.scrollTo({top:Math.max(0,y-scroller.clientHeight*.4),behavior:'smooth'})}else $('#err').textContent=storeFull?'Not enough space on this device. Remove an old photo and try again.':'Could not save. Try again.';
 };
 
 // ---- since: how long ago each color last happened
