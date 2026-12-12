@@ -336,30 +336,49 @@ const EMO='❤️ 😂 😍 😎 🥰 😭 🥳 😴 🤔 🔥 ✨ 🎉 💯 �
 let edDone=null,edSrc='',stk=[],selS=null;
 function openEd(src,done){
  edDone=done;edSrc=src;stk=[];selS=null;$('#edimg').src=src;$('#ed').hidden=false;$('#pal').hidden=true;
- $('#pal').replaceChildren(...EMO.map(m=>{const b=el('button',null,m);b.type='button';b.onclick=()=>{const o={m,x:.5,y:.5,s:.28};stk.push(o);selS=o;$('#pal').hidden=true;drawStk()};return b}));
+ $('#pal').replaceChildren(...EMO.map(m=>{const b=el('button',null,m);b.type='button';b.onclick=()=>{const o={m,x:.5,y:.5,s:.3};stk.push(o);selS=o;$('#pal').hidden=true;drawStk()};return b}));
  drawStk();
 }
+function sizeStk(n,o){n.style.left=o.x*100+'%';n.style.top=o.y*100+'%';n.style.fontSize=o.s*$('#stage').clientWidth+'px'}
 function drawStk(){
- const st=$('#stage'),w=st.clientWidth;
+ const st=$('#stage');
  st.querySelectorAll('.stk').forEach(n=>n.remove());
- for(const o of stk){
-  const n=el('span','stk'+(o===selS?' on':''),o.m);n.style.left=o.x*100+'%';n.style.top=o.y*100+'%';n.style.fontSize=o.s*w+'px';
-  n.onpointerdown=ev=>{
-   ev.preventDefault();ev.stopPropagation();selS=o;st.querySelectorAll('.stk').forEach(k=>k.classList.remove('on'));n.classList.add('on');syncTools();
-   n.setPointerCapture(ev.pointerId);
-   const r=st.getBoundingClientRect(),dx=ev.clientX-(r.left+o.x*r.width),dy=ev.clientY-(r.top+o.y*r.height);
-   n.onpointermove=e2=>{o.x=Math.max(0,Math.min(1,(e2.clientX-dx-r.left)/r.width));o.y=Math.max(0,Math.min(1,(e2.clientY-dy-r.top)/r.height));n.style.left=o.x*100+'%';n.style.top=o.y*100+'%'};
-   n.onpointerup=n.onpointercancel=()=>{n.onpointermove=null};
-  };
-  st.append(n);
- }
+ for(const o of stk){const n=el('span','stk'+(o===selS?' on':''),o.m);n.o=o;sizeStk(n,o);st.append(n)}
  syncTools();
 }
-function syncTools(){for(const id of ['#edm','#edp','#edx'])$(id).hidden=!selS}
-$('#stage').onpointerdown=()=>{selS=null;$('#pal').hidden=true;drawStk()};
+function pickS(o){selS=o;$('#stage').querySelectorAll('.stk').forEach(n=>n.classList.toggle('on',n.o===o));syncTools()}
+function syncTools(){$('#edx').hidden=!selS}
+// drag with one finger, resize with two (touch), or drag with the mouse
+{
+ const st=$('#stage');let mode=null,d0=0,s0=1,ox=0,oy=0,node=null;
+ const dist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
+ const grab=(x,y,target)=>{
+  $('#pal').hidden=true;
+  const n=target&&target.closest?target.closest('.stk'):null;
+  if(!n){pickS(null);mode=null;return}
+  node=n;pickS(n.o);const r=st.getBoundingClientRect();ox=x-(r.left+n.o.x*r.width);oy=y-(r.top+n.o.y*r.height);mode='drag';
+ };
+ const move=(x,y)=>{
+  if(mode!=='drag'||!node)return;const r=st.getBoundingClientRect(),o=node.o;
+  o.x=Math.max(0,Math.min(1,(x-ox-r.left)/r.width));o.y=Math.max(0,Math.min(1,(y-oy-r.top)/r.height));sizeStk(node,o);
+ };
+ st.addEventListener('touchstart',e=>{
+  e.preventDefault();
+  if(e.touches.length>=2&&selS){mode='pinch';d0=dist(e.touches);s0=selS.s;return}
+  if(e.touches.length===1)grab(e.touches[0].clientX,e.touches[0].clientY,e.target);
+ },{passive:false});
+ st.addEventListener('touchmove',e=>{
+  e.preventDefault();
+  if(mode==='pinch'&&e.touches.length>=2&&selS&&node){selS.s=Math.max(.08,Math.min(1.2,s0*dist(e.touches)/d0));sizeStk(node,selS)}
+  else if(e.touches.length===1)move(e.touches[0].clientX,e.touches[0].clientY);
+ },{passive:false});
+ st.addEventListener('touchend',e=>{e.preventDefault();if(!e.touches.length)mode=null;else if(e.touches.length===1&&mode==='pinch'){mode='drag';const r=st.getBoundingClientRect(),o=node.o,t=e.touches[0];ox=t.clientX-(r.left+o.x*r.width);oy=t.clientY-(r.top+o.y*r.height)}},{passive:false});
+ st.addEventListener('touchcancel',()=>{mode=null});
+ st.addEventListener('mousedown',e=>{e.preventDefault();grab(e.clientX,e.clientY,e.target)});
+ addEventListener('mousemove',e=>{if(mode==='drag')move(e.clientX,e.clientY)});
+ addEventListener('mouseup',()=>{if(mode==='drag')mode=null});
+}
 $('#edo').onclick=()=>{$('#pal').hidden=!$('#pal').hidden};
-$('#edm').onclick=()=>{if(selS){selS.s=Math.max(.08,selS.s/1.2);drawStk()}};
-$('#edp').onclick=()=>{if(selS){selS.s=Math.min(1,selS.s*1.2);drawStk()}};
 $('#edx').onclick=()=>{if(selS){stk=stk.filter(o=>o!==selS);selS=null;drawStk()}};
 $('#edc').onclick=()=>{$('#ed').hidden=true;edDone=null};
 $('#edk').onclick=async()=>{
