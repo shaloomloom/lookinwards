@@ -321,7 +321,7 @@ function setPic(src){
 $('#pic').onclick=()=>{$('#file').value='';$('#file').click()};
 $('#file').onchange=async()=>{
  const f=$('#file').files[0];if(!f)return;
- try{const s=await squareJpeg(f);draft.img=s;draft.big=await squareJpeg(f,480).catch(()=>'');setPic(s);$('#err').textContent=''}catch{$('#err').textContent='Could not read that photo.'}
+ try{const w=await squareJpeg(f,480);$('#err').textContent='';openEd(w,s=>{draft.img=s;draft.big='';setPic(s)})}catch{$('#err').textContent='Could not read that photo.'}
 };
 $('#rm').onclick=()=>{draft.img='';draft.big='';setPic('')};
 $('#stk').onclick=()=>{const cur=draft.img!==undefined?draft.img:editing?.img;const src=draft.big||cur;if(src)openEd(src,s=>{draft.img=s;draft.big='';setPic(s)})};
