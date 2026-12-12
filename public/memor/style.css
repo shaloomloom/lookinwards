@@ -119,17 +119,18 @@ input{font:inherit;color:inherit;font-size:16px}
 #sadd[hidden]{display:none}
 #sadd svg{width:22px;height:22px}
 .pop footer #cp{color:var(--ink)}
-#ed{position:fixed;inset:0;z-index:60;background:var(--bg);display:flex;flex-direction:column;align-items:center;gap:12px;padding:calc(16px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom))}
+#ed{position:fixed;inset:0;z-index:60;background:#000;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:calc(10px + env(safe-area-inset-top)) 0 calc(14px + env(safe-area-inset-bottom))}
 #ed[hidden]{display:none}
-#stage{position:relative;width:min(100%,56vh);aspect-ratio:1;border-radius:14px;overflow:hidden;touch-action:none;background:var(--surf);user-select:none;-webkit-user-select:none}
+#etop,#ebot{display:flex;align-items:center;gap:8px;width:100%;padding:0 14px}
+#etop span,#ebot span{flex:1}
+#etop button,#ebot button{width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.16);color:#fff;display:grid;place-items:center;font-size:24px}
+#etop button[hidden]{display:none}
+#etop svg,#ebot svg{width:21px;height:21px}
+#ebot #edk{background:#3b8f5c;width:54px;height:54px}
+#stage{position:relative;width:100%;aspect-ratio:1;overflow:hidden;touch-action:none;background:#111;user-select:none;-webkit-user-select:none}
 #edimg{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
 .stk{position:absolute;transform:translate(-50%,-50%);line-height:1;touch-action:none;cursor:grab;padding:2px;border-radius:8px;font-family:serif}
-.stk.on{outline:2px dashed rgba(255,255,255,.9);box-shadow:0 0 0 1px rgba(0,0,0,.35)}
-#tools{display:flex;align-items:center;gap:8px;width:min(100%,56vh)}
-#tools span{flex:1}
-#tools button{width:44px;height:38px;border-radius:13px;background:var(--btn);color:var(--ink);display:grid;place-items:center;font-size:22px}
-#tools button:disabled{opacity:.35}
-#tools svg{width:19px;height:19px}
-#tools #edk{background:var(--acc);color:var(--onacc);width:66px}
-#pal{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;overflow-y:auto;width:min(100%,56vh);flex:1}
+.stk.on{outline:2px dashed rgba(255,255,255,.9)}
+#pal{position:absolute;left:0;right:0;bottom:0;max-height:48%;display:flex;flex-wrap:wrap;gap:4px;justify-content:center;overflow-y:auto;background:rgba(24,24,24,.96);padding:14px 10px calc(16px + env(safe-area-inset-bottom));border-radius:18px 18px 0 0}
+#pal[hidden]{display:none}
 #pal button{font-size:28px;width:44px;height:44px;border-radius:12px;display:grid;place-items:center}

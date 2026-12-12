@@ -316,7 +316,7 @@ function drawCols(){
 }
 function setPic(src){
  const i=$('#pic-img');i.hidden=!src;if(src)i.src=src;else i.removeAttribute('src');
- $('#rm').hidden=!src;$('#stk').hidden=!src;$('#pic svg').style.display=src?'none':'';
+ $('#rm').hidden=!src;$('#pic svg').style.display=src?'none':'';
 }
 $('#pic').onclick=()=>{$('#file').value='';$('#file').click()};
 $('#file').onchange=async()=>{
@@ -324,7 +324,6 @@ $('#file').onchange=async()=>{
  try{const w=await squareJpeg(f,480);$('#err').textContent='';openEd(w,s=>{draft.img=s;draft.big='';setPic(s)})}catch{$('#err').textContent='Could not read that photo.'}
 };
 $('#rm').onclick=()=>{draft.img='';draft.big='';setPic('')};
-$('#stk').onclick=()=>{const cur=draft.img!==undefined?draft.img:editing?.img;const src=draft.big||cur;if(src)openEd(src,s=>{draft.img=s;draft.big='';setPic(s)})};
 $('#cp').onclick=()=>{
  const e=editing;if(!e)return;
  editing=null;draft={img:e.img||''};
@@ -336,8 +335,8 @@ $('#cp').onclick=()=>{
 const EMO='❤️ 😂 😍 😎 🥰 😭 🥳 😴 🤔 🔥 ✨ 🎉 💯 👍 👏 🙏 💪 🌈 ☀️ 🌙 ⭐ 🌸 🌴 🌊 🏖️ ⛰️ 🍕 🍺 ☕ 🎂 🎁 💍 🎓 ✈️ 🚗 🏠 🐶 🐱 🎶 📸'.split(' ');
 let edDone=null,edSrc='',stk=[],selS=null;
 function openEd(src,done){
- edDone=done;edSrc=src;stk=[];selS=null;$('#edimg').src=src;$('#ed').hidden=false;
- $('#pal').replaceChildren(...EMO.map(m=>{const b=el('button',null,m);b.type='button';b.onclick=()=>{const o={m,x:.5,y:.5,s:.28};stk.push(o);selS=o;drawStk()};return b}));
+ edDone=done;edSrc=src;stk=[];selS=null;$('#edimg').src=src;$('#ed').hidden=false;$('#pal').hidden=true;
+ $('#pal').replaceChildren(...EMO.map(m=>{const b=el('button',null,m);b.type='button';b.onclick=()=>{const o={m,x:.5,y:.5,s:.28};stk.push(o);selS=o;$('#pal').hidden=true;drawStk()};return b}));
  drawStk();
 }
 function drawStk(){
@@ -356,8 +355,9 @@ function drawStk(){
  }
  syncTools();
 }
-function syncTools(){for(const id of ['#edm','#edp','#edx'])$(id).disabled=!selS}
-$('#stage').onpointerdown=()=>{selS=null;drawStk()};
+function syncTools(){for(const id of ['#edm','#edp','#edx'])$(id).hidden=!selS}
+$('#stage').onpointerdown=()=>{selS=null;$('#pal').hidden=true;drawStk()};
+$('#edo').onclick=()=>{$('#pal').hidden=!$('#pal').hidden};
 $('#edm').onclick=()=>{if(selS){selS.s=Math.max(.08,selS.s/1.2);drawStk()}};
 $('#edp').onclick=()=>{if(selS){selS.s=Math.min(1,selS.s*1.2);drawStk()}};
 $('#edx').onclick=()=>{if(selS){stk=stk.filter(o=>o!==selS);selS=null;drawStk()}};
