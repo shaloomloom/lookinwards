@@ -520,65 +520,84 @@ let shEdit=null,pvId=null,shKey='emotions';
 const SECS=[['emotions','Emotions'],['animal','Animal'],['sleep','Sleep'],['food','Food'],['water','Water'],['health','Health']];
 const phSec=e=>e.c===SPH?0:e.c-10;
 function noteRows(){const o=[];for(const r of items){if(r.gone)continue;const v=info(r);if(v&&v.k==='b'&&(v.s==='note'||SECS.some(s=>s[0]===v.s)))o.push({id:r.id,s:v.s==='note'?'emotions':v.s,t:v.t,x:v.x||'',at:r.at})}return o.sort((a,b)=>b.t-a.t)}
-const YEARS=80,DAYS80=Math.round(YEARS*365.25);
+const TILE=20; // color value that marks a day tile
 const dnum=(y,m,d)=>Math.round(Date.UTC(y,m-1,d)/D);
-const DOB_ID=hid('dob');
-function dobVal(){const r=items.find(r=>r.id===DOB_ID&&!r.gone),v=r&&info(r);return v&&v.k==='b'&&v.s==='dob'?v.v:''}
-const parseDate=s=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||'');return m?[+m[1],+m[2],+m[3]]:null};
-const dobDay=()=>{const p=parseDate(dobVal());return p?dnum(...p):null};
 const todayDay=()=>{const d=new Date();return dnum(d.getFullYear(),d.getMonth()+1,d.getDate())};
-const dayDate=n=>new Date((dobDay()+n)*D).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
 const fmt=n=>n.toLocaleString('en-US');
-function evRows(){const o=[];for(const r of items){if(r.gone)continue;const v=info(r);if(v&&v.k==='b'&&v.s==='ev')o.push({id:r.id,n:+v.n||0,x:v.x||'',at:r.at})}return o.sort((a,b)=>a.n-b.n)}
-let statusDay='';
+const ANCHOR=hid('anchor');
+function anchor(){const r=items.find(r=>r.id===ANCHOR&&!r.gone),v=r&&info(r);return v&&v.k==='b'&&v.s==='anchor'?v:null}
+const dayNow=()=>{const a=anchor();return a?a.d+(todayDay()-a.on):null};
+function setAnchor(n){commit(()=>{const row=items.find(r=>r.id===ANCHOR);put(ANCHOR,{k:'b',s:'anchor',d:n,on:todayDay(),t:Date.now()},row?.at)})}
+let stEdit=null,stDraft=null,statusDay='';
+function tileRows(){return read().filter(e=>e.c===TILE).sort((a,b)=>b.t-a.t||b.at-a.at)}
+function saveTile(e,day,x,img){
+ const id=e?.id||crypto.randomUUID(),now=Date.now();
+ return commit(()=>{
+  let pc=e?.pc||'',pv=e?.pv||0,ic=e?.ic||0;
+  if(img!==undefined){
+   if(e&&e.pc===id)for(const r of items){const v=info(r);if(v&&v.k==='i'&&v.c===id&&!r.gone)put(r.id,{k:'x'},r.at,1)}
+   if(img){const p=img.split(',')[1],n=Math.ceil(p.length/CH);pc=id;pv=(e&&e.pc===id?e.pv:0)+1;ic=n;for(let i=0;i<n;i++)put(hid(id+'|'+pv+'|'+i),{k:'i',c:id,v:pv,i,p:p.slice(i*CH,(i+1)*CH)},now)}
+   else{pc='';pv=0;ic=0}
+  }
+  put(id,{k:'n',t:day,x,pc,pv,ic,c:TILE},e?.at);
+ });
+}
+function editor(e){
+ const cur=dayNow();stDraft={img:undefined};
+ const c=el('section','cd ed'),top=el('div','et2');
+ const pic=el('label','pa');pic.setAttribute('aria-label','Photo');
+ const im=el('img');im.hidden=!e?.img;if(e?.img)im.src=e.img;
+ const ic=el('span');ic.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l1.500-2h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.200"/></svg>';ic.style.display=e?.img?'none':'';
+ const f=el('input');f.type='file';f.accept='image/*';
+ f.onchange=async()=>{const file=f.files[0];if(!file)return;try{const s=await squareJpeg(file);stDraft.img=s;im.src=s;im.hidden=false;ic.style.display='none';f.value='';err.textContent=''}catch{err.textContent='Could not read that photo.'}};
+ pic.append(im,ic,f);
+ const tx=el('textarea');tx.rows=3;tx.maxLength=140;tx.placeholder='Write something';tx.value=e?.x||'';tx.dir='auto';
+ top.append(pic,tx);
+ const row=el('div','dr'),dn=el('input');dn.type='number';dn.inputMode='numeric';dn.min='0';dn.step='1';dn.placeholder='Day';dn.value=e?e.t:(cur??'');
+ row.append(el('small',null,'Day'),dn);
+ const err=el('p','err');
+ const ft=el('footer');
+ if(e){const d=el('button','del','Delete');d.type='button';d.onclick=()=>{if(!d.classList.contains('armed')){d.classList.add('armed');d.textContent='Tap again';setTimeout(()=>{d.classList.remove('armed');d.textContent='Delete'},2500);return}stEdit=null;deleteEntry(e)};ft.append(d)}
+ ft.append(el('span'));
+ const cn=el('button',null,'Cancel');cn.type='button';cn.onclick=()=>{stEdit=null;drawStatus()};
+ const sv=el('button','sv2','Save');sv.type='button';sv.onclick=()=>{
+  const day=parseInt(dn.value,10),x=tx.value.trim().slice(0,140),has=stDraft.img!==undefined?!!stDraft.img:!!e?.img;
+  if(!(day>=0&&day<=60000)){err.textContent='Add a day number.';return}
+  if(!x&&!has){err.textContent='Add a photo or some text.';return}
+  const keepE=e;stEdit=null;
+  if(!saveTile(keepE,day,x,stDraft.img)){err.textContent=storeFull?'Not enough space on this device. Remove an old photo and try again.':'Could not save. Try again.';stEdit=keepE||'new';drawStatus()}
+ };
+ ft.append(cn,sv);c.append(top,row,err,ft);
+ setTimeout(()=>{try{tx.focus({preventScroll:true})}catch{}},30);
+ return c;
+}
 function drawStatus(){
  const box=$('#sc');if(!box)return;
- if(box.contains(document.activeElement)&&statusDay===String(todayDay()))return;
- statusDay=String(todayDay());const ys=box.scrollTop,out=[],b0=dobDay();
- if(b0==null){
-  const c=el('section','cd sm');c.append(el('small',null,'Date of birth'));
-  const i=el('input');i.type='date';i.setAttribute('aria-label','Date of birth');i.max=new Date().toISOString().slice(0,10);
-  const s=el('button','bsave','Start');s.type='button';s.onclick=()=>{if(parseDate(i.value))setDob(i.value)};
-  c.append(i,s);box.replaceChildren(c);return;
+ if(stEdit)return;
+ statusDay=String(todayDay());const ys=box.scrollTop,cur=dayNow(),out=[];
+ const top=el('section','cd sm'),n=el('input');n.type='number';n.inputMode='numeric';n.min='0';n.step='1';n.className='big';n.placeholder='Days';n.setAttribute('aria-label','Days since I was born');
+ n.value=cur==null?'':cur;
+ n.onchange=()=>{const v=parseInt(n.value,10);if(v>=0&&v<=60000)setAnchor(v);else n.value=cur==null?'':cur};
+ top.append(n,el('small',null,'days since I was born'));
+ const ad=el('button','ca addt');ad.type='button';ad.setAttribute('aria-label','Add');ad.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+ ad.onclick=()=>{stEdit='new';box.replaceChildren(top,grid([],null));};
+ top.append(ad);
+ box.replaceChildren(top,grid(tileRows(),cur));box.scrollTop=ys;
+ function grid(rows,cur){
+  const g=el('div','tg');
+  if(stEdit==='new')g.append(editor(null));
+  for(const e of rows){
+   const b=el('button','tl2'+(cur!=null&&e.t>cur?' fut':'')+(e.img?' ph':''));b.type='button';
+   if(e.img){const im=el('img');im.alt='';im.src=e.img;b.append(im)}
+   else{const s=el('span','tx',e.x);s.style.fontSize=(e.x.length>70?11:e.x.length>35?13:e.x.length>14?15:18)+'px';b.append(s)}
+   b.append(el('i','dy',fmt(e.t)));
+   b.onclick=()=>{stEdit=e;const at=b;g.replaceChild(editor(e),at)};
+   g.append(b);
+  }
+  return g;
  }
- const now=todayDay()-b0,c=el('section','cd sm');
- c.append(el('b',null,fmt(now)),el('small',null,'days since I was born'));
- const bar=el('div','pgb'),fill=el('i');fill.style.width=Math.min(100,now/DAYS80*100)+'%';bar.append(fill);
- c.append(bar,el('small',null,'80 years - '+fmt(DAYS80)+' days'));
- const ch=el('button','dobb','Birth date');ch.type='button';ch.onclick=()=>openSheet('dob');c.append(ch);out.push(c);
- const hd=el('div','eh');hd.append(el('h2',null,'Events'));
- const ad=el('button','ca');ad.type='button';ad.setAttribute('aria-label','Add event');ad.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';ad.onclick=()=>openSheet('ev');hd.append(ad);out.push(hd);
- for(const e of evRows()){
-  const b=el('button','ev'+(e.n>now?' fut':''));b.type='button';
-  const l=el('div','en');l.append(el('b',null,fmt(e.n)),el('small',null,'day'));
-  const r=el('div','et');r.append(el('p',null,e.x||'·'),el('small',null,dayDate(e.n)));b.append(l,r);b.onclick=()=>openSheet('ev',e);out.push(b);
- }
- box.replaceChildren(...out);box.scrollTop=ys;
 }
-function setDob(v){statusDay='';document.activeElement?.blur?.();commit(()=>{const row=items.find(r=>r.id===DOB_ID);put(DOB_ID,{k:'b',s:'dob',v,t:Date.now()},row?.at)})}
-setInterval(()=>{if(statusDay&&statusDay!==String(todayDay()))drawStatus()},30000);
-let shMode='ev';
-function openSheet(mode,e){
- shMode=mode;shEdit=e||null;const ev=mode==='ev';
- $('#sht').textContent=ev?'Event':'Date of birth';
- $('#shk').hidden=$('#shn').hidden=$('#shh').hidden=!ev;$('#shdob').hidden=ev;
- if(ev){const b0=dobDay();$('#shk').value=e?e.n:todayDay()-b0;$('#shn').value=e?e.x:'';hint()}else $('#shdob').value=dobVal();
- $('#shx').hidden=!e;$('#sv').hidden=false;$('#sh').hidden=false;
- setTimeout(()=>{try{(ev?$('#shn'):$('#shdob')).focus({preventScroll:true})}catch{}},30);
-}
-function hint(){const n=parseInt($('#shk').value,10);$('#shh').textContent=isFinite(n)&&n>=0&&n<=60000?dayDate(n):''}
-$('#shk').oninput=hint;
-function closeSheet(){$('#sv').hidden=true;$('#sh').hidden=true;shEdit=null}
-$('#sv').onclick=closeSheet;$('#shc').onclick=closeSheet;
-$('#shx').onclick=()=>{const r=shEdit;if(!r)return;closeSheet();commit(()=>{put(r.id,{k:'x'},r.at,1)})};
-$('#sh').onsubmit=ev=>{
- ev.preventDefault();
- if(shMode==='dob'){const v=$('#shdob').value;if(!parseDate(v))return;closeSheet();setDob(v);return}
- const n=parseInt($('#shk').value,10),x=$('#shn').value.trim().slice(0,200);
- if(!(n>=0&&n<=60000)||!x)return;
- const r=shEdit;closeSheet();
- commit(()=>{if(r)put(r.id,{k:'b',s:'ev',n,x,t:Date.now()},r.at);else put(crypto.randomUUID(),{k:'b',s:'ev',n,x,t:Date.now()})});
-};
+setInterval(()=>{if(!stEdit&&statusDay&&statusDay!==String(todayDay()))drawStatus()},30000);
 // show what is on this device right away; sign-in confirms it a moment later
 try{const last=localStorage.getItem('lookinwards-memor-last');if(last){owner=last;items=JSON.parse(localStorage.getItem(key()))||[];lv=LEVELS-1;all=read();list=all}}catch{owner=null;items=[];all=[];list=[]}
 build();toNow(false);paint();setTab('tl');drawChip();drawStatus();

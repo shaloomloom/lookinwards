@@ -349,3 +349,30 @@ body.stm #now,body.stm #zoom,body.stm #hint,body.stm #chipf,body.stm #since,body
 .en small,.et small{font-size:11px;color:var(--mut)}
 .et{flex:1;min-width:0}
 .et p{margin:0 0 2px;font-size:15px;overflow-wrap:anywhere}
+
+/* day tiles */
+.sm{position:relative;padding:26px 16px 18px}
+.sm input.big{font:inherit;font-size:52px;font-weight:600;line-height:1;width:100%;text-align:center;border:0;background:transparent;color:var(--ink);outline:none;padding:0;-moz-appearance:textfield;font-variant-numeric:tabular-nums}
+.sm input.big::-webkit-outer-spin-button,.sm input.big::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.addt{position:absolute;right:12px;top:12px}
+.tg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.tl2{position:relative;aspect-ratio:1;border-radius:16px;overflow:hidden;background:var(--surf);box-shadow:0 0 0 1px var(--line);display:grid;place-items:center;padding:8px;color:var(--ink);text-align:center}
+.tl2.fut{opacity:.55}
+.tl2 img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.tl2 .tx{overflow-wrap:break-word;word-break:break-word;line-height:1.25;max-width:100%;padding-bottom:12px}
+.tl2 .dy{position:absolute;left:6px;bottom:6px;font-style:normal;font-size:11px;font-weight:600;padding:2px 7px;border-radius:999px;background:rgba(0,0,0,.45);color:#fff}
+.tl2:not(.ph) .dy{background:var(--btn);color:var(--mut)}
+.ed{grid-column:1/-1;padding:12px;margin:0}
+.et2{display:flex;gap:10px}
+.et2 .pa{flex:0 0 84px;width:84px;height:84px}
+.et2 .pa img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.et2 textarea{flex:1;min-width:0;font:inherit;font-size:16px;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);resize:none}
+.dr{display:flex;align-items:center;gap:10px;margin-top:10px}
+.dr small{font-size:12px;color:var(--mut)}
+.dr input{flex:1;font:inherit;font-size:16px;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-width:0}
+.ed .err{margin:6px 0 0;font-size:12px;color:#d9534f;min-height:0}
+.ed footer{display:flex;gap:8px;align-items:center;margin-top:10px}
+.ed footer span{flex:1}
+.ed footer button{padding:10px 16px;border-radius:999px;background:var(--btn);color:var(--ink);font-size:14px}
+.ed footer .sv2{background:var(--acc);color:var(--onacc)}
+.ed footer .del{color:#d9534f}.ed footer .del.armed{background:#d9534f;color:#fff}
