@@ -558,14 +558,14 @@ function saveTile(e,day,x,img){
   put(id,{k:'n',t:day,x,pc,pv,ic,c:TILE},e?.at);
  });
 }
-const fs=n=>(n>70?11:n>35?13:n>14?15:18)+'px';
+const fs=n=>(n>70?15:n>35?18:n>14?22:27)+'px';
 function editTile(e){
  let day=e?e.t:dayNow0();stDraft={img:undefined};
  const t=el('div','tl2 editing');
  const im=el('img');im.alt='';if(e?.img)im.src=e.img;
  const has=()=>stDraft.img!==undefined?!!stDraft.img:!!e?.img;
  const tx=el('textarea','tx');tx.rows=1;tx.maxLength=140;tx.placeholder='Text';tx.value=e?.x||'';tx.dir='auto';
- const fit=()=>{tx.style.fontSize=fs(tx.value.length);tx.style.height='auto';tx.style.height=Math.min(tx.scrollHeight,84)+'px'};
+ const fit=()=>{tx.style.fontSize=fs(tx.value.length);tx.style.height='auto';tx.style.height=Math.min(tx.scrollHeight,130)+'px'};
  tx.oninput=fit;
  const show=()=>{im.hidden=!has();tx.hidden=has();t.classList.toggle('ph',has());if(!has())fit()};
  const tb=el('div','tb'),cam=el('label','cb');cam.setAttribute('aria-label','Photo');cam.append(svgI('cam'));

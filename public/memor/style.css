@@ -407,3 +407,18 @@ body.stm #ttl{display:none}
 .nb .nbb{opacity:0;pointer-events:none;transition:opacity .2s}
 .nb.edit .nbb{opacity:1;pointer-events:auto}
 .nb .big{touch-action:manipulation;-webkit-touch-callout:none;cursor:default}
+
+/* bigger */
+.tg{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.tl2{border-radius:20px;padding:12px}
+.tl2 .dy{font-size:15px;padding:3px 11px;bottom:10px}
+.tl2 .tx{padding-bottom:22px}
+.tl2.editing{padding:12px}
+.tl2.editing textarea{padding:0 0 22px;margin-top:20px}
+.tb{top:8px;left:8px;right:8px;gap:8px}
+.cb{width:40px;height:40px}.cb svg{width:20px;height:20px}
+.dsel{bottom:8px;gap:8px}
+.ds{width:42px;height:42px}.ds svg{width:20px;height:20px}
+.dsel span{font-size:17px;padding:6px 10px;min-width:56px}
+.nbb{width:64px;height:64px}.nbb svg{width:26px;height:26px}
+.nb{gap:14px}.nb .big{font-size:60px;min-width:130px}
