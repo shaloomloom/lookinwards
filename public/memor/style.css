@@ -484,3 +484,7 @@ body.stm .fab{display:none}
 .fz{display:flex;gap:4px}
 .fb{width:28px;height:28px;border-radius:50%;background:var(--btn);display:grid;place-items:center;color:var(--ink)}
 .fb svg{width:13px;height:13px;pointer-events:none}
+
+.fq.wide{grid-column:1/-1;grid-template-columns:1fr auto auto;align-items:center;justify-items:start;padding:6px 12px;gap:12px}
+.fq.wide small{font-size:13px}
+.fq.wide b{min-width:24px;text-align:center}
