@@ -452,7 +452,7 @@ function drawSince(){
  if(!mine.length){box.replaceChildren(el('p','none','Color an entry and it shows up here.'));return}
  const g=el('div','sg'),rows=Math.ceil(mine.length/3);
  const pos=i=>{const r=Math.floor(i/3),k=i%3;return [rows-1-r,r%2===0?k:2-k]}; // newest rows on top, oldest at the bottom
- g.style.gridTemplateRows=Array.from({length:2*rows-1},(_,i)=>i%2?'28px':'auto').join(' ');
+ g.style.gridTemplateRows=Array.from({length:2*rows-1},(_,i)=>i%2?'14px':'auto').join(' ');
  mine.forEach((e,i)=>{
   const [r,c]=pos(i);
   const t=el('button','tile'+(e.img?' ph':''));t.type='button';t.style.setProperty('--c',COLORS[e.c-1]);
