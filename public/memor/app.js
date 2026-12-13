@@ -591,7 +591,48 @@ function editTile(e){
  setTimeout(()=>{fit();if(!has())try{tx.focus({preventScroll:true})}catch{}},30);
  return t;
 }
-function drawStatus(){if(stEdit)return;paintStatus()}
+// ---- flood: a calendar, one number from 1 to 10 for each day
+const flKey=(y,m,d)=>`${y}-${pad(m+1)}-${pad(d)}`;
+const flToday=()=>{const t=new Date();return flKey(t.getFullYear(),t.getMonth(),t.getDate())};
+let flY=new Date().getFullYear(),flM=new Date().getMonth(),flSel=flToday();
+function flMap(){const m={};for(const r of items){if(r.gone)continue;const v=info(r);if(v&&v.k==='b'&&v.s==='fl'&&v.v>=1)m[v.d]=v.v}return m}
+function setFl(d,v){const id=hid('fl|'+d),row=items.find(r=>r.id===id);commit(()=>{if(v<1){if(row&&!row.gone)put(id,{k:'x'},row.at,1)}else put(id,{k:'b',s:'fl',d,v,t:Date.now()},row?.at)})}
+function flMove(n,dir){const d=new Date(flY,flM+n,1);flY=d.getFullYear();flM=d.getMonth();paintFlood(dir)}
+function paintFlood(dir){
+ const box=$('#sc');if(!box)return;statusDay=flToday();
+ const M=flMap(),first=new Date(flY,flM,1),days=new Date(flY,flM+1,0).getDate(),today=flToday();
+ const wrap=el('div','fl');
+ const hd=el('div','fh'),pv=rb('minus','fa','Previous month'),nx=rb('plus','fa','Next month');
+ pv.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>';nx.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>';
+ pv.onclick=()=>flMove(-1,'r');nx.onclick=()=>flMove(1,'l');
+ const mt=el('button','fm',first.toLocaleDateString(undefined,{month:'long',year:'numeric'}));mt.type='button';
+ mt.onclick=()=>{const n=new Date();flY=n.getFullYear();flM=n.getMonth();flSel=flToday();paintFlood()};
+ hd.append(pv,mt,nx);wrap.append(hd);
+ const wk=el('div','fw');for(let i=0;i<7;i++)wk.append(el('span',null,new Date(2023,0,1+i).toLocaleDateString(undefined,{weekday:'narrow'})));wrap.append(wk);
+ const g=el('div','fg'+(dir?' s'+dir:''));
+ for(let i=0;i<first.getDay();i++)g.append(el('i','fe'));
+ for(let d=1;d<=days;d++){
+  const k=flKey(flY,flM,d),v=M[k],b=el('button','fc'+(k===flSel?' sel':'')+(k===today?' td':'')+(k>today?' fu':''));b.type='button';
+  if(v)b.style.setProperty('--w',(v/10*100).toFixed(0)+'%');if(v)b.classList.add('has');
+  b.append(el('small',null,String(d)),el('b',null,v?String(v):''));
+  b.onclick=()=>{flSel=k;paintFlood()};g.append(b);
+ }
+ wrap.append(g);
+ // the selected day: minus and plus
+ const cur=M[flSel]||0,[sy,sm,sd]=flSel.split('-').map(Number);
+ const pn=el('div','fp');
+ pn.append(el('small',null,new Date(sy,sm-1,sd).toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'})));
+ const row=el('div','fr'),mn=rb('minus','nbb','Minus'),pl=rb('plus','nbb','Plus'),big=el('span','big',cur?String(cur):'–');
+ mn.onclick=()=>setFl(flSel,cur-1);pl.onclick=()=>setFl(flSel,Math.min(10,cur+1));
+ row.append(mn,big,pl);pn.append(row);wrap.append(pn);
+ box.replaceChildren(wrap);
+}
+{
+ const st=$('#st');let x0=0,y0=0,on=false;
+ st.addEventListener('touchstart',e=>{on=e.touches.length===1;if(on){x0=e.touches[0].clientX;y0=e.touches[0].clientY}},{passive:true});
+ st.addEventListener('touchend',e=>{if(!on)return;on=false;const t=e.changedTouches[0],dx=t.clientX-x0,dy=t.clientY-y0;if(Math.abs(dx)>50&&Math.abs(dx)>1.5*Math.abs(dy)){if(dx<0)flMove(1,'l');else flMove(-1,'r')}},{passive:true});
+}
+function drawStatus(){paintFlood()}
 function paintStatus(){
  const box=$('#sc');if(!box)return;
  statusDay=String(todayDay());const ys=box.scrollTop,cur=dayNow(),out=[];

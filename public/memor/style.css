@@ -447,3 +447,32 @@ body.stm #ttl{display:none}
 .tg.c5 .tl2:not(.editing) .dy{font-size:8px;padding:1px 4px;bottom:3px}
 .tg.c5 .tl2:not(.editing) .tx{padding-bottom:8px}
 .tg.c5 .tl2.editing{grid-column:span 3;border-radius:16px}
+
+/* flood calendar */
+body.stm #ttl{display:block;font-size:20px;letter-spacing:.22em;color:var(--ink);top:calc(16px + env(safe-area-inset-top))}
+body.stm .fab{display:none}
+#st{padding-top:calc(60px + env(safe-area-inset-top))}
+.fl{max-width:420px;margin:0 auto}
+.fh{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.fa{width:44px;height:44px;border-radius:50%;background:var(--btn);display:grid;place-items:center;color:var(--ink)}
+.fa svg{width:20px;height:20px}
+.fm{font-size:17px;font-weight:600;color:var(--ink);padding:8px 12px}
+.fw{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-bottom:6px;text-align:center;font-size:11px;color:var(--mut)}
+.fg{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;touch-action:pan-y}
+.fg.sl{animation:fls .22s ease-out}.fg.sr{animation:flr .22s ease-out}
+@keyframes fls{from{opacity:.3;transform:translateX(28px)}to{opacity:1;transform:none}}
+@keyframes flr{from{opacity:.3;transform:translateX(-28px)}to{opacity:1;transform:none}}
+.fc{position:relative;aspect-ratio:1;border-radius:12px;background:var(--surf);box-shadow:0 0 0 1px var(--line);overflow:hidden;display:grid;place-items:center;color:var(--ink);padding:0}
+.fc.has{background:color-mix(in srgb,#3b82c4 var(--w),var(--surf));box-shadow:none}
+.fc.has b,.fc.has small{color:#fff}
+.fc small{position:absolute;left:5px;top:3px;font-size:9px;color:var(--mut)}
+.fc b{font-size:17px;font-weight:600}
+.fc.fu{opacity:.5}
+.fc.td{box-shadow:0 0 0 2px var(--acc)}
+.fc.sel{box-shadow:0 0 0 2.5px var(--ink)}
+.fe{display:block}
+.fp{margin-top:22px;text-align:center}
+.fp small{font-size:13px;color:var(--mut)}
+.fr{display:flex;align-items:center;justify-content:center;gap:22px;margin-top:10px}
+.fr .big{font-size:60px;font-weight:600;min-width:90px;color:var(--ink);line-height:1}
+.fr .nbb{opacity:1;pointer-events:auto}
