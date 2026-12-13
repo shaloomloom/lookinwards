@@ -476,3 +476,11 @@ body.stm .fab{display:none}
 .fr{display:flex;align-items:center;justify-content:center;gap:22px;margin-top:10px}
 .fr .big{font-size:60px;font-weight:600;min-width:90px;color:var(--ink);line-height:1}
 .fr .nbb{opacity:1;pointer-events:auto}
+
+.fs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:-6px 0 18px}
+.fq{display:grid;justify-items:center;gap:2px;padding:6px 2px;border-radius:14px;background:var(--surf);box-shadow:0 0 0 1px var(--line)}
+.fq small{font-size:12px;color:var(--mut)}
+.fq b{font-size:18px;font-weight:600;color:var(--ink);line-height:1.2}
+.fz{display:flex;gap:4px}
+.fb{width:28px;height:28px;border-radius:50%;background:var(--btn);display:grid;place-items:center;color:var(--ink)}
+.fb svg{width:13px;height:13px;pointer-events:none}

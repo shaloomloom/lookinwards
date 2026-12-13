@@ -597,11 +597,17 @@ const flToday=()=>{const t=new Date();return flKey(t.getFullYear(),t.getMonth(),
 let flY=new Date().getFullYear(),flM=new Date().getMonth(),flSel=flToday();
 function flMap(){const m={};for(const r of items){if(r.gone)continue;const v=info(r);if(v&&v.k==='b'&&v.s==='fl'&&v.v>=1)m[v.d]=v.v}return m}
 function setFl(d,v){const id=hid('fl|'+d),row=items.find(r=>r.id===id);commit(()=>{if(v<1){if(row&&!row.gone)put(id,{k:'x'},row.at,1)}else put(id,{k:'b',s:'fl',d,v,t:Date.now()},row?.at)})}
+const FSN=[['hunger','רעב'],['full','שבע'],['thirst','צמא'],['tired','עייפות']];
+function fsMap(){const m={};for(const r of items){if(r.gone)continue;const v=info(r);if(v&&v.k==='b'&&v.s==='fs'&&v.v>=1)m[v.q+'|'+v.d]=v.v}return m}
+function setFs(q,d,v){const id=hid('fs|'+q+'|'+d),row=items.find(r=>r.id===id);commit(()=>{if(v<1){if(row&&!row.gone)put(id,{k:'x'},row.at,1)}else put(id,{k:'b',s:'fs',q,d,v,t:Date.now()},row?.at)})}
 function flMove(n,dir){const d=new Date(flY,flM+n,1);flY=d.getFullYear();flM=d.getMonth();paintFlood(dir)}
 function paintFlood(dir){
  const box=$('#sc');if(!box)return;statusDay=flToday();
  const M=flMap(),first=new Date(flY,flM,1),days=new Date(flY,flM+1,0).getDate(),today=flToday();
  const wrap=el('div','fl');
+ const FS=fsMap(),sb=el('div','fs');
+ for(const [q,lab] of FSN){const v=FS[q+'|'+flSel]||0,c=el('div','fq');const mn=rb('minus','fb','-'),pl=rb('plus','fb','+');mn.onclick=()=>setFs(q,flSel,v-1);pl.onclick=()=>setFs(q,flSel,Math.min(10,v+1));c.append(el('small',null,lab),el('b',null,v?String(v):'–'),(()=>{const r=el('div','fz');r.append(mn,pl);return r})());sb.append(c)}
+ wrap.append(sb);
  const hd=el('div','fh'),pv=rb('minus','fa','Previous month'),nx=rb('plus','fa','Next month');
  pv.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>';nx.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>';
  pv.onclick=()=>flMove(-1,'r');nx.onclick=()=>flMove(1,'l');
