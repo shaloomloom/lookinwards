@@ -195,7 +195,7 @@ function render(){
  const cw=scroller.clientWidth,keepT=canvas.clientHeight?tOfXY(cw/2,scroller.scrollTop+scroller.clientHeight/2):0;
  all=read();for(const c of [...sel])if(!all.some(e=>e.c===c))sel.delete(c);list=sel.size?all.filter(e=>sel.has(e.c)):all;build();
  if(keepT)scroller.scrollTop=yOf(keepT)-scroller.clientHeight/2;
- paint();drawChip();if(tab==='sn')drawSince();$('#hint').hidden=!!all.length;
+ paint();drawChip();if(tab==='sn')drawSince();drawStatus();$('#hint').hidden=!!all.length;
 }
 let ticking=false;
 const maybePaint=()=>{if(Math.abs(scroller.scrollTop-lastPaint)>scroller.clientHeight*.4)paint()};
@@ -512,8 +512,75 @@ function session(user){
  note('');lv=LEVELS-1;sel.clear();all=read();list=all;build();toNow(false);paint();drawChip();$('#hint').hidden=!!all.length;
  sync();
 }
+
+// ---- status: sleep, food, water, health, other events over a week, month, year or life
+document.body.classList.add('stm');
+const SEC=[['sleep','Sleep','#6b7fd7'],['food','Food','#5f9f6e'],['water','Water','#4f8fd0'],['health','Health','#d9534f'],['event','Other events','#e8963a']];
+const NUMS={sleep:{u:'h',ph:'Hours slept',max:12,d:''},water:{u:'L',ph:'Liters',max:3,d:'0.25'}};
+const RNG=[['week','Week'],['month','Month'],['year','Year'],['life','Life']];
+let rng='week',shEdit=null,shSec='';
+const dayStart=(t,o=0)=>{const d=new Date(t);return new Date(d.getFullYear(),d.getMonth(),d.getDate()+o).getTime()};
+function bRows(){const o=[];for(const r of items){if(r.gone)continue;const v=info(r);if(v&&v.k==='b')o.push({id:r.id,s:v.s,t:v.t,v:+v.v||0,x:v.x||''})}return o.sort((a,b)=>b.t-a.t)}
+function buckets2(rows){
+ const now=Date.now(),b=[];
+ if(rng==='week'||rng==='month'){const n=rng==='week'?7:30;for(let i=n-1;i>=0;i--){const f=dayStart(now,-i),d=new Date(f);b.push({f,e:dayStart(now,-i+1),l:rng==='week'?d.toLocaleDateString(undefined,{weekday:'narrow'}):((i%5===0||i===n-1)?String(d.getDate()):'')})}}
+ else if(rng==='year'){const d=new Date();for(let i=11;i>=0;i--){const f=new Date(d.getFullYear(),d.getMonth()-i,1);b.push({f:f.getTime(),e:new Date(f.getFullYear(),f.getMonth()+1,1).getTime(),l:f.toLocaleDateString(undefined,{month:'narrow'})})}}
+ else{const y1=new Date().getFullYear(),y0=Math.min(y1-1,rows.length?new Date(rows[rows.length-1].t).getFullYear():y1);for(let y=y0;y<=y1;y++)b.push({f:new Date(y,0,1).getTime(),e:new Date(y+1,0,1).getTime(),l:String(y).slice(2)})}
+ return b;
+}
+function drawStatus(){
+ const box=$('#sc'),rg=$('#rg');if(!box)return;
+ rg.replaceChildren(...RNG.map(([k,n])=>{const b=el('button',k===rng?'on':'',n);b.type='button';b.onclick=()=>{rng=k;drawStatus()};return b}));
+ const rows=bRows(),bk=buckets2(rows),from=bk[0].f,to=bk[bk.length-1].e,ys=box.scrollTop;
+ const cards=SEC.map(([s,name,col])=>{
+  const mine=rows.filter(r=>r.s===s),inR=mine.filter(r=>r.t>=from&&r.t<to);
+  const card=el('section','cd');card.style.setProperty('--c',col);
+  const hd=el('div','ch'),add=el('button','ca');add.type='button';add.setAttribute('aria-label','Add '+name);add.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';add.onclick=()=>openSheet(s,null);
+  const nm=NUMS[s];let sum='';
+  if(nm){
+   const vals=bk.map(b=>{const days=new Map();for(const r of inR)if(r.t>=b.f&&r.t<b.e){const k=dayStart(r.t);days.set(k,(days.get(k)||0)+r.v)}return days.size?[...days.values()].reduce((x,y)=>x+y,0)/days.size:null});
+   const have=vals.filter(v=>v!=null),avg=have.length?have.reduce((x,y)=>x+y,0)/have.length:null;
+   sum=avg==null?'':(Math.round(avg*10)/10)+' '+nm.u+(s==='water'?' / day':' avg');
+   hd.append(el('h2',null,name),el('span','cs',sum),add);card.append(hd);
+   const mx=Math.max(nm.max,...have),ch=el('div','bars2');
+   bk.forEach((b,i)=>{const v=vals[i],c=el('div','bc'),bar=el('i');if(v!=null){bar.style.height=Math.max(3,v/mx*100)+'%';if(bk.length<=12)c.append(el('b',null,String(Math.round(v*10)/10)))}else bar.className='no';c.append(bar,el('small',null,b.l));ch.append(c)});
+   card.append(ch);
+  }else{hd.append(el('h2',null,name),el('span','cs',inR.length?String(inR.length):''),add);card.append(hd)}
+  const bb=el('div','bbs');
+  for(const r of inR.slice(0,40)){
+   const b=el('button','bb');b.type='button';
+   const d=new Date(r.t),when=rng==='week'?d.toLocaleDateString(undefined,{weekday:'short'}):d.toLocaleDateString(undefined,{day:'numeric',month:'short'});
+   b.append(el('b',null,nm?(Math.round(r.v*100)/100)+' '+nm.u:(r.x||'·')),el('small',null,when));b.onclick=()=>openSheet(s,r);bb.append(b);
+  }
+  if(inR.length>40)bb.append(el('span','more','+'+(inR.length-40)));
+  if(!inR.length)card.classList.add('empty');
+  card.append(bb);return card;
+ });
+ box.replaceChildren(...cards);box.scrollTop=ys;
+}
+function openSheet(s,r){
+ shSec=s;shEdit=r;const nm=NUMS[s],inp=$('#shv');
+ $('#sht').textContent=SEC.find(x=>x[0]===s)[1];
+ inp.type=nm?'number':'text';if(nm){inp.step='any';inp.min='0';inp.inputMode='decimal'}else inp.removeAttribute('inputmode');
+ inp.placeholder=nm?nm.ph:'Add';inp.value=r?(nm?r.v:r.x):(nm?nm.d:'');
+ const d=new Date(r?r.t:Date.now());$('#shd').value=`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+ $('#shx').hidden=!r;$('#sv').hidden=false;$('#sh').hidden=false;
+ setTimeout(()=>{try{inp.focus({preventScroll:true})}catch{}},30);
+}
+function closeSheet(){$('#sv').hidden=true;$('#sh').hidden=true;shEdit=null}
+$('#sv').onclick=closeSheet;$('#shc').onclick=closeSheet;
+$('#shx').onclick=()=>{const r=shEdit;if(!r)return;closeSheet();commit(()=>{const row=items.find(i=>i.id===r.id);put(r.id,{k:'x'},row.at,1)})};
+$('#sh').onsubmit=e=>{
+ e.preventDefault();const s=shSec,nm=NUMS[s],raw=$('#shv').value.trim();
+ let v=0,x='';if(nm){v=parseFloat(raw);if(!(v>=0)||!isFinite(v))return;v=Math.round(v*100)/100}else{if(!raw)return;x=raw.slice(0,80)}
+ const [Y,M,Dd]=$('#shd').value.split('-').map(Number),today=dayStart(Date.now());
+ let t=Y?new Date(Y,M-1,Dd,12).getTime():Date.now();if(Y&&dayStart(t)===today)t=Date.now();
+ const r=shEdit;closeSheet();
+ const obj={k:'b',s,t,v,x};
+ commit(()=>{if(r){const row=items.find(i=>i.id===r.id);put(r.id,obj,row.at)}else put(crypto.randomUUID(),obj)});
+};
 // show what is on this device right away; sign-in confirms it a moment later
 try{const last=localStorage.getItem('lookinwards-memor-last');if(last){owner=last;items=JSON.parse(localStorage.getItem(key()))||[];lv=LEVELS-1;all=read();list=all}}catch{owner=null;items=[];all=[];list=[]}
-build();toNow(false);paint();setTab('tl');drawChip();
+build();toNow(false);paint();setTab('tl');drawChip();drawStatus();
 watchAccount(session);
 addEventListener('focus',()=>{sync()});addEventListener('online',sync);
