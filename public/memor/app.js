@@ -420,11 +420,14 @@ async function sync(){
 }
 function session(user){
  account=user;owner=user?.uid||'device';closeAll();
+ try{if(user)localStorage.setItem('lookinwards-memor-last',owner)}catch{}
  try{items=JSON.parse(localStorage.getItem(key()))||[]}catch{items=[]}
  if(migrate())keep();
  note('');lv=LEVELS-1;sel.clear();all=read();list=all;build();toNow(false);paint();drawChip();$('#hint').hidden=!!all.length;
  sync();
 }
-list=[];build();toNow(false);paint();watchAccount(session);
+// show what is on this device right away; sign-in confirms it a moment later
+try{const last=localStorage.getItem('lookinwards-memor-last');if(last){owner=last;items=JSON.parse(localStorage.getItem(key()))||[];lv=LEVELS-1;all=read();list=all}}catch{owner=null;items=[];all=[];list=[]}
+build();toNow(false);paint();setTab('sn');drawChip();
+watchAccount(session);
 addEventListener('focus',()=>{sync()});addEventListener('online',sync);
-setTab('sn');
