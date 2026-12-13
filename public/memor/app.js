@@ -76,9 +76,9 @@ function commit(fn){
 // ---- time and space: one line that snakes up the page, right, up, left, up, right...
 // each row is one stretch of time (a decade, a year, a month or a week); zooming picks the stretch
 let lv=4,list=[],minT=0,maxT=0,H=0,lastPaint=-1e9,zooming=false,r0=new Date(),nRows=1,buckets=new Map(),X0=34,X1=356,W=322;
-const ROW=134,PADT=64,PADB=170,MX=34,MS=30,LEVELS=5;
+let ROW=134,SZ=28,MS=32;const PADT=64,PADB=170,MX=34,LEVELS=5,SIZES=[28,34,44,60,76];
 const pad=n=>String(n).padStart(2,'0');
-const dayValue=t=>{const d=new Date(t);return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};
+const dayValue=t=>{const d=new Date(t);return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`};
 const fullDate=t=>new Date(t).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'});
 const el=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!=null)n.textContent=txt;return n};
 const AVG=[3652.5*D,365.25*D,30.44*D,7*D,D];
@@ -116,6 +116,7 @@ function bounds(){
 }
 function build(){
  const cw=scroller.clientWidth||390;X0=MX;X1=cw-MX;W=X1-X0;
+ SZ=SIZES[lv];MS=SZ+4;ROW=Math.max(134,Math.ceil(2.85*SZ+60));layer.style.setProperty('--sz',SZ+'px');
  bounds();r0=floorUnit(minT);nRows=rowOf(maxT-1)+1;
  H=Math.round(PADT+nRows*ROW+PADB);canvas.style.height=H+'px';
  buckets=new Map();
@@ -175,13 +176,13 @@ function paint(){
     px=last[lane]+MS;
     if(px>Math.min(X1,x+MS*4)){let b=0;if(last[1]>last[b])b=1;if(last[2]>last[b])b=2;lastG[b].items.push(e);continue}
    }
-   const g={x:px,r,lane,t:e.t,items:[e]};gs.push(g);last[lane]=px;lastG[lane]=g;
+   px=Math.max(SZ/2+4,Math.min(X0+X1-SZ/2-4,px));const g={x:px,r,lane,t:e.t,items:[e]};gs.push(g);last[lane]=px;lastG[lane]=g;
   }
   for(const g of gs){
    const first=g.items[0],many=g.items.length>1,withImg=g.items.find(i=>i.img),col=g.items.find(i=>i.c);
-   const top=ly-14-g.lane*29;
-   const st=el('div','st');st.style.left=g.x+'px';st.style.top=(top+28)+'px';st.style.height=Math.max(0,ly-top-28)+'px';frag.append(st);
-   const a=el('button','mk'+(withImg?' ph':' dot'));a.type='button';a.style.left=(g.x-14)+'px';a.style.top=top+'px';
+   const top=ly-Math.round(SZ*.85)-g.lane*(SZ+6);
+   const st=el('div','st');st.style.left=g.x+'px';st.style.top=(top+SZ)+'px';st.style.height=Math.max(0,ly-top-SZ)+'px';frag.append(st);
+   const a=el('button','mk'+(withImg?' ph':' dot'));a.type='button';a.style.left=(g.x-SZ/2)+'px';a.style.top=top+'px';
    if(col)a.style.setProperty('--c',COLORS[col.c-1]);
    if(withImg){const i=document.createElement('img');i.alt='';i.draggable=false;i.src=withImg.img;a.append(i)}else a.append(el('i'));
    if(many)a.append(el('span','n',String(g.items.length)));
@@ -253,8 +254,8 @@ function addAt(r,x,y){
  openPop(null,Math.round(a+f*(rs(r+1)-a)),y);
 }
 function tapGroup(g,top){
- if(g.items.length===1){openPop(g.items[0].id,null,top+14-scroller.scrollTop);return}
- const midY=top+14-scroller.scrollTop;
+ if(g.items.length===1){openPop(g.items[0].id,null,top+SZ/2-scroller.scrollTop);return}
+ const midY=top+SZ/2-scroller.scrollTop;
  if(lv<LEVELS-1){zoomBy(1,Math.max(80,Math.min(scroller.clientHeight-160,midY)),g.x);return}
  const pk=$('#pick');pk.replaceChildren(...g.items.map(e=>{const b=el('button');b.type='button';b.append(el('small',null,lv===4?new Date(e.t).toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'}):new Date(e.t).toLocaleDateString(undefined,{weekday:'short',day:'numeric'})),document.createTextNode(e.x||'Photo'));b.onclick=()=>{closeAll();openPop(e.id)};return b}));
  pk.style.top=Math.max(70,Math.min(scroller.clientHeight-60-g.items.length*38,midY+30))+'px';
@@ -343,7 +344,7 @@ $('#pop').onsubmit=ev=>{
  const e=editing,x=$('#x').value.trim().slice(0,140),has=draft.img!==undefined?!!draft.img:!!e?.img;
  if(!x&&!has){$('#err').textContent='Add a photo or a line.';return}
  const dv=$('#d').value,now=Date.now();let t=e?e.t:now;
- if(dv&&(!e||dv!==dayValue(e.t))){const [Y,M,Dd]=dv.split('-').map(Number);t=dv===dayValue(now)?now:new Date(Y,M-1,Dd,12,0).getTime()}
+ if(dv&&(!e||dv!==dayValue(e.t))){const [dd,tt]=dv.split('T'),[Y,M,Dd]=dd.split('-').map(Number),[hh,mi]=(tt||'12:00').split(':').map(Number);t=dv===dayValue(now)?now:new Date(Y,M-1,Dd,hh,mi).getTime()}
  const id=e?.id||crypto.randomUUID();
  const ok=commit(()=>{
   let pc=e?.pc||'',pv=e?.pv||0,ic=e?.ic||0;
