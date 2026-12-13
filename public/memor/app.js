@@ -376,7 +376,8 @@ function drawSince(){
   const t=el('button','tile'+(e.img?' ph':''));t.type='button';t.style.setProperty('--c',COLORS[e.c-1]);
   if(e.img){const i=document.createElement('img');i.alt='';i.draggable=false;i.src=e.img;t.append(i);t.append(el('span','cd'))}
   else if(e.x)t.append(el('span','tt',e.x));
-  t.append(el('span','ag',gapText(now-e.t)));
+  {const el_=now-e.t,Dm=86400000,b=el('span','bars');b.setAttribute('aria-label',gapText(el_));
+   [Dm,30.44*Dm,365.25*Dm,80*365.25*Dm].forEach((u,i)=>{const r=el('i','b'+i),f=el('u');f.style.width=(Math.min(1,Math.max(0,el_/u))*100).toFixed(1)+'%';r.append(f);b.append(r)});t.append(b)}
   t.onclick=()=>openPop(e.id);g.append(t);
  }
  box.replaceChildren(g);box.scrollTop=y;
