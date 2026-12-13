@@ -422,3 +422,28 @@ body.stm #ttl{display:none}
 .dsel span{font-size:17px;padding:6px 10px;min-width:56px}
 .nbb{width:64px;height:64px}.nbb svg{width:26px;height:26px}
 .nb{gap:14px}.nb .big{font-size:60px;min-width:130px}
+
+/* zoom steps */
+#st{touch-action:pan-y}.tl2,.nb{touch-action:pan-y}
+.tg{transition:none}
+.tg.zpop{animation:zp .22s ease-out}
+@keyframes zp{from{opacity:.35;transform:scale(.96)}to{opacity:1;transform:none}}
+.tg.c1{grid-template-columns:minmax(0,1fr)}
+.tg.c1 .tl2{border-radius:28px}
+.tg.c1 .tl2:not(.editing) .dy{font-size:20px;padding:4px 14px;bottom:16px}
+.tg.c3{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.tg.c3 .tl2{border-radius:16px;padding:8px}
+.tg.c3 .tl2:not(.editing) .dy{font-size:11px;padding:2px 7px;bottom:6px}
+.tg.c3 .tl2:not(.editing) .tx{padding-bottom:12px}
+.tg.c3 .tl2.editing{padding:8px}
+.tg.c3 .tb{top:4px;left:4px;right:4px;gap:4px}
+.tg.c3 .cb{width:28px;height:28px}.tg.c3 .cb svg{width:15px;height:15px}
+.tg.c3 .dsel{bottom:4px;gap:3px}
+.tg.c3 .ds{width:24px;height:24px}.tg.c3 .ds svg{width:13px;height:13px}
+.tg.c3 .dsel span{font-size:11px;padding:3px 6px;min-width:30px}
+.tg.c3 .tl2.editing textarea{padding:0 0 12px;margin-top:14px}
+.tg.c5{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.tg.c5 .tl2{border-radius:10px;padding:3px}
+.tg.c5 .tl2:not(.editing) .dy{font-size:8px;padding:1px 4px;bottom:3px}
+.tg.c5 .tl2:not(.editing) .tx{padding-bottom:8px}
+.tg.c5 .tl2.editing{grid-column:span 3;border-radius:16px}

@@ -528,7 +528,7 @@ const ANCHOR=hid('anchor');
 function anchor(){const r=items.find(r=>r.id===ANCHOR&&!r.gone),v=r&&info(r);return v&&v.k==='b'&&v.s==='anchor'?v:null}
 const dayNow=()=>{const a=anchor();return a?a.d+(todayDay()-a.on):null};
 function setAnchor(n){commit(()=>{const row=items.find(r=>r.id===ANCHOR);put(ANCHOR,{k:'b',s:'anchor',d:n,on:todayDay(),t:Date.now()},row?.at)})}
-let stSave=null,stEdit=null,stDraft=null,statusDay='',nbUntil=0,nbT=0;
+let zoomAnim=false,stSave=null,stEdit=null,stDraft=null,statusDay='',nbUntil=0,nbT=0;
 const ICON={cam:'<path d="M4 8h3l1.500-2h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.200"/>',ok:'<path d="m5.500 12.500 4.200 4.200L19 7.500"/>',bin:'<path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/>',plus:'<path d="M12 5v14M5 12h14"/>',minus:'<path d="M6 12h12"/>'};
 const svgI=n=>{const s=document.createElementNS(NS,'svg');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('aria-hidden','true');s.innerHTML=ICON[n];return s};
 // press and hold: one step at once, then it repeats and speeds up the longer it is held
@@ -558,14 +558,16 @@ function saveTile(e,day,x,img){
   put(id,{k:'n',t:day,x,pc,pv,ic,c:TILE},e?.at);
  });
 }
-const fs=n=>(n>70?15:n>35?18:n>14?22:27)+'px';
+const ZL=[1,2,3,5],FM={1:1.6,2:1,3:.66,5:.42};let zi=1;
+try{const z=parseInt(localStorage.getItem('lookinwards-memor-zoom'),10);if(z>=0&&z<ZL.length)zi=z}catch{}
+const fs=(n,m)=>Math.round((n>70?15:n>35?18:n>14?22:27)*(m||FM[ZL[zi]]))+'px';
 function editTile(e){
  let day=e?e.t:dayNow0();stDraft={img:undefined};
  const t=el('div','tl2 editing');
  const im=el('img');im.alt='';if(e?.img)im.src=e.img;
  const has=()=>stDraft.img!==undefined?!!stDraft.img:!!e?.img;
  const tx=el('textarea','tx');tx.rows=1;tx.maxLength=140;tx.placeholder='Text';tx.value=e?.x||'';tx.dir='auto';
- const fit=()=>{tx.style.fontSize=fs(tx.value.length);tx.style.height='auto';tx.style.height=Math.min(tx.scrollHeight,130)+'px'};
+ const fit=()=>{tx.style.fontSize=fs(tx.value.length,ZL[zi]===5?1.1:null);tx.style.height='auto';tx.style.height=Math.min(tx.scrollHeight,130)+'px'};
  tx.oninput=fit;
  const show=()=>{im.hidden=!has();tx.hidden=has();t.classList.toggle('ph',has());if(!has())fit()};
  const tb=el('div','tb'),cam=el('label','cb');cam.setAttribute('aria-label','Photo');cam.append(svgI('cam'));
@@ -608,7 +610,7 @@ function paintStatus(){
  num.addEventListener('pointerup',()=>{if(lp){clearTimeout(lp);lp=0;const n=Date.now();if(n-lastUp<400){lastUp=0;showBtns()}else lastUp=n}});
  num.addEventListener('pointercancel',()=>{clearTimeout(lp);lp=0});
  num.addEventListener('contextmenu',ev=>ev.preventDefault());
- const g=el('div','tg');
+ const g=el('div','tg c'+ZL[zi]+(zoomAnim?' zpop':''));zoomAnim=false;
  if(stEdit==='new')g.append(editTile(null));
  for(const e of tileRows()){
   if(stEdit&&stEdit!=='new'&&stEdit.id===e.id){g.append(editTile(e));continue}
@@ -623,6 +625,19 @@ function paintStatus(){
 }
 document.addEventListener('pointerdown',ev=>{const tg=ev.target.closest?ev.target:null;if(stEdit&&stSave&&tg&&!tg.closest('.editing')&&!tg.closest('.fab'))stSave();if(tg&&tg.closest('.nb'))return;nbUntil=0;clearTimeout(nbT);document.querySelector('.nb')?.classList.remove('edit')},true);
 {const fab=rb('plus','fab','New');fab.onclick=()=>{if(stEdit){if(stSave)stSave();return}stEdit='new';paintStatus();$('#sc').scrollTo({top:0})};document.body.append(fab)}
+
+// pinch the grid to change the size in steps, like a photo gallery
+{
+ const st=$('#st');let p0=0,sc=1,g=null;
+ const dist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
+ const step=d=>{const n=zi+d;if(n<0||n>=ZL.length)return false;zi=n;try{localStorage.setItem('lookinwards-memor-zoom',String(zi))}catch{}zoomAnim=true;paintStatus();return true};
+ st.addEventListener('touchstart',e=>{if(e.touches.length===2&&!stEdit){p0=dist(e.touches);sc=1;g=st.querySelector('.tg');if(g){const r=g.getBoundingClientRect();g.style.transformOrigin=((e.touches[0].clientX+e.touches[1].clientX)/2-r.left)+'px '+((e.touches[0].clientY+e.touches[1].clientY)/2-r.top)+'px';g.style.transition='none'}}},{passive:true});
+ st.addEventListener('touchmove',e=>{if(p0&&e.touches.length===2){e.preventDefault();sc=Math.max(.55,Math.min(1.8,dist(e.touches)/p0));if(g)g.style.transform='scale('+sc+')'}},{passive:false});
+ const end=()=>{if(!p0)return;const s=sc;p0=0;sc=1;if(g){g.style.transform='';g.style.transition=''}g=null;if(s>1.2)step(-1);else if(s<.83)step(1)};
+ st.addEventListener('touchend',e=>{if(e.touches.length<2)end()});st.addEventListener('touchcancel',end);
+ document.addEventListener('gesturestart',e=>e.preventDefault());
+ st.addEventListener('wheel',e=>{if(!e.ctrlKey||stEdit)return;e.preventDefault();const now=Date.now();if(now-(st._w||0)<250)return;st._w=now;step(e.deltaY<0?-1:1)},{passive:false});
+}
 setInterval(()=>{if(!stEdit&&statusDay&&statusDay!==String(todayDay()))drawStatus()},30000);
 // show what is on this device right away; sign-in confirms it a moment later
 try{const last=localStorage.getItem('lookinwards-memor-last');if(last){owner=last;items=JSON.parse(localStorage.getItem(key()))||[];lv=LEVELS-1;all=read();list=all}}catch{owner=null;items=[];all=[];list=[]}
