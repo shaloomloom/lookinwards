@@ -307,21 +307,12 @@ function closeAll(){
  $('#pop').hidden=true;$('#pick').hidden=true;$('#veil').hidden=true;
  editing=null;draft=null;clearTimeout(armT);
 }
-let whenT=Date.now(),whenDirty=false,wsv=null;
-function drawWhen(){
- const ms=Math.max(0,Date.now()-whenT);
- if(!wsv){wsv=ringSVG(0);$('#wr').append(wsv);
-  const setMs=v=>{whenT=Date.now()-v;whenDirty=true;$('#d').value=dayValue(whenT);drawWhen()},cur=()=>Math.max(0,Date.now()-whenT);
-  holdStep($('#wm'),-1,cur,setMs);holdStep($('#wp'),1,cur,setMs)}
- wsv.set(ms);$('#wl').textContent=elapsedText(ms);
-}
-$('#wl').onclick=()=>{$('#d').hidden=!$('#d').hidden};
-$('#d').onchange=()=>{const dv=$('#d').value;if(!dv)return;const [dd,tt]=dv.split('T'),[Y,M,Dd]=dd.split('-').map(Number),[hh,mi]=(tt||'12:00').split(':').map(Number);whenT=new Date(Y,M-1,Dd,hh,mi).getTime();whenDirty=true;drawWhen()};
+let whenT=Date.now(),whenDirty=false;
 function openPop(id,at,ay){
  closeAll();
  editing=id?read().find(e=>e.id===id):null;if(id&&!editing)return;
  draft={img:undefined};const e=editing;
- $('#x').value=e?.x||'';whenT=e?e.t:(at||Date.now());whenDirty=!e&&!!at;$('#d').value=dayValue(whenT);$('#d').hidden=true;drawWhen();$('#pop').classList.toggle('up',ay!=null&&ay>scroller.clientHeight*.45);
+ $('#x').value=e?.x||'';whenT=e?e.t:(at||Date.now());whenDirty=!e&&!!at;$('#pop').classList.toggle('up',ay!=null&&ay>scroller.clientHeight*.45);
  setPic(e?.img||'');$('#err').textContent='';
  $('#del').hidden=!e;$('#del').classList.remove('armed');
  colorSel=e?(e.c||0):4;drawCols();
@@ -395,66 +386,92 @@ function ringSVG(ms){
  sv.set=ms=>{dec.setAttribute('stroke-dasharray',(Math.min(1,ms/DECADE)*100).toFixed(2)+' 300');mon.setAttribute('stroke-dasharray',(Math.min(1,ms/MONTH)*100).toFixed(2)+' 300')};
  sv.set(ms);return sv;
 }
-// press and hold: one step at once, then faster and faster the longer you hold
-function holdStep(btn,dir,get,set){
- let timer=0,ticks=0;
- const step=first=>{
-  let ms=get();
-  if(first)ms+=dir*Math.max(36e5,ms*.08);
-  else{ticks++;ms=dir>0?Math.max(ms*(1+.04*(1+ticks/5)),ms+6e4):ms/(1+.04*(1+ticks/5))}
-  set(Math.max(0,Math.min(MAXMS,ms<6e4&&dir<0?0:ms)));
- };
- const stop=()=>{clearTimeout(timer);clearInterval(timer);timer=0};
- btn.addEventListener('pointerdown',ev=>{ev.preventDefault();ev.stopPropagation();ticks=0;step(true);stop();timer=setTimeout(()=>{timer=setInterval(()=>step(false),70)},380);try{btn.setPointerCapture(ev.pointerId)}catch{}});
- for(const n of ['pointerup','pointercancel','lostpointercapture'])btn.addEventListener(n,stop);
- btn.addEventListener('contextmenu',ev=>ev.preventDefault());
-}
-let ringBusy=false,panel=null; // panel: {id,tile,e,ms,ms0,sv,txt}
+let ringBusy=false,panel=null,seq=[],drag=null; // panel: {id,tile}; seq: the entries in the grid, oldest first
 function deleteEntry(e){commit(()=>{for(const r of items){if(r.gone)continue;const v=info(r);if(r.id===e.id||(v&&v.k==='i'&&v.c===e.id))put(r.id,{k:'x'},r.at,1)}})}
-function endPanel(save){
- if(!panel)return;const w=panel;panel=null;ringBusy=false;
- w.tile.classList.remove('open');
- if(save&&Math.abs(w.ms-w.ms0)>6e4){const t2=Date.now()-w.ms,e=w.e;commit(()=>put(e.id,{k:'n',t:t2,x:e.x||'',pc:e.pc||'',pv:e.pv||0,ic:e.ic||0,c:e.c},e.at))}else drawSince();
+function endPanel(){if(!panel)return;const w=panel;panel=null;ringBusy=false;w.tile.classList.remove('open')}
+addEventListener('pointerdown',ev=>{if(panel&&!panel.tile.contains(ev.target))endPanel()},true);
+// where does a dropped entry land? between its new neighbours in time
+function dropTime(id,target){
+ const arr=seq.filter(x=>x.id!==id),now=Date.now();let prev,next;
+ if(target.gap!=null){const i=arr.findIndex(x=>x.id===target.gap);prev=arr[i];next=arr[i+1]}
+ else{const i=arr.findIndex(x=>x.id===target.tile);prev=arr[i-1];next=arr[i]}
+ if(prev&&next)return Math.round((prev.t+next.t)/2);
+ if(prev)return Math.min(now,Math.max(prev.t+60000,now));
+ if(next)return next.t-7*DD;
+ return now;
 }
-addEventListener('pointerdown',ev=>{if(panel&&!panel.tile.contains(ev.target))endPanel(true)},true);
+function startDrag(t,e,ev){
+ const box=$('#since'),gh=t.cloneNode(true);gh.classList.add('ghost');gh.classList.remove('open');
+ const r=t.getBoundingClientRect();gh.style.width=r.width+'px';gh.style.height=r.height+'px';document.body.append(gh);
+ drag={e,gh,hit:null,y:ev.clientY,timer:0};t.classList.add('lift');
+ const place=(x,y)=>{gh.style.left=x+'px';gh.style.top=y+'px'};place(ev.clientX,ev.clientY);
+ const mark=el_=>{if(drag.hit===el_)return;drag.hit?.classList.remove('dt');drag.hit=el_;el_?.classList.add('dt')};
+ const move=m=>{
+  drag.y=m.clientY;place(m.clientX,m.clientY);
+  const u=document.elementFromPoint(m.clientX,m.clientY),c=u&&u.closest&&u.closest('.gl,.tile');
+  mark(c&&c!==t&&!c.classList.contains('ghost')?c:null);
+ };
+ drag.timer=setInterval(()=>{const h=innerHeight;if(drag.y<110)box.scrollTop-=14;else if(drag.y>h-90)box.scrollTop+=14},30);
+ const fin=m=>{
+  removeEventListener('pointermove',move);removeEventListener('pointerup',fin);removeEventListener('pointercancel',fin);
+  clearInterval(drag.timer);gh.remove();t.classList.remove('lift');
+  const h=drag.hit;h?.classList.remove('dt');drag=null;
+  if(m.type==='pointercancel'||!h)return;
+  const tg=h.classList.contains('gl')?{gap:h.dataset.a}:{tile:h.dataset.id};
+  const t2=dropTime(e.id,tg);
+  endPanel();commit(()=>put(e.id,{k:'n',t:t2,x:e.x||'',pc:e.pc||'',pv:e.pv||0,ic:e.ic||0,c:e.c},e.at));
+ };
+ addEventListener('pointermove',move);addEventListener('pointerup',fin);addEventListener('pointercancel',fin);
+}
 function attachRing(t,e){
  const ms0=Math.max(0,Date.now()-e.t),sv=ringSVG(ms0);t.append(sv);
  const pn=el('div','pn'),txt=el('span','pt',elapsedText(ms0));
  const mkb=(cls,label,svg)=>{const b=el('button',cls);b.type='button';b.setAttribute('aria-label',label);b.innerHTML=svg;b.onpointerdown=ev=>ev.stopPropagation();return b};
  const ic=d=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+d+'"/></svg>';
- const del=mkb('pdel','Delete',ic('M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12')),ed=mkb('ped','Edit',ic('M4 20h4L19 9l-4-4L4 16zM13 7l4 4')),
-  minus=mkb('pm','Less time',ic('M6 12h12')),plus=mkb('pp','More time',ic('M12 6v12M6 12h12'));
+ const del=mkb('pdel','Delete',ic('M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12')),ed=mkb('ped','Edit',ic('M4 20h4L19 9l-4-4L4 16zM13 7l4 4'));
  del.onclick=ev=>{ev.stopPropagation();panel=null;ringBusy=false;deleteEntry(e)};
- ed.onclick=ev=>{ev.stopPropagation();endPanel(true);openPop(e.id)};
- const set=ms=>{if(!panel)return;panel.ms=ms;txt.textContent=elapsedText(ms);sv.set(ms)};
- holdStep(minus,-1,()=>panel?panel.ms:ms0,set);holdStep(plus,1,()=>panel?panel.ms:ms0,set);
- pn.append(ed,del,txt,minus,plus);t.append(pn);
- const open=ms=>{if(panel&&panel.tile!==t)endPanel(true);panel={id:e.id,tile:t,e,ms,ms0,sv,txt};ringBusy=true;t.classList.add('open');txt.textContent=elapsedText(ms);sv.set(ms)};
+ ed.onclick=ev=>{ev.stopPropagation();endPanel();openPop(e.id)};
+ pn.append(ed,del,txt);t.append(pn);
+ t.dataset.id=e.id;
+ const open=()=>{if(panel&&panel.tile!==t)endPanel();panel={id:e.id,tile:t};ringBusy=true;t.classList.add('open')};
  t.addEventListener('contextmenu',ev=>ev.preventDefault());
- let lastTap=0,x0=0,y0=0,moved=false;
- t.addEventListener('pointerdown',ev=>{x0=ev.clientX;y0=ev.clientY;moved=false});
- t.addEventListener('pointermove',ev=>{if(Math.hypot(ev.clientX-x0,ev.clientY-y0)>9)moved=true});
- t.addEventListener('pointerup',ev=>{
-  if(moved||ev.target.closest('.pn button'))return;
-  const n=Date.now();
-  if(panel&&panel.tile===t){if(n-lastTap<330){lastTap=0;endPanel(true)}else lastTap=n;return}
-  if(n-lastTap<330){lastTap=0;open(ms0)}else lastTap=n;
+ let lastTap=0,x0=0,y0=0,moved=false,dragging=false;
+ t.addEventListener('pointerdown',ev=>{x0=ev.clientX;y0=ev.clientY;moved=false;dragging=false});
+ t.addEventListener('pointermove',ev=>{
+  if(Math.hypot(ev.clientX-x0,ev.clientY-y0)>9){
+   moved=true;
+   if(!dragging&&t.classList.contains('open')&&!drag&&ev.buttons!==0&&!(ev.target.closest&&ev.target.closest('.pn button'))){dragging=true;startDrag(t,e,ev)}
+  }
  });
- if(panel&&panel.id===e.id){panel.tile=t;panel.e=e;panel.sv=sv;panel.txt=txt;t.classList.add('open');txt.textContent=elapsedText(panel.ms);sv.set(panel.ms)}
+ t.addEventListener('pointerup',ev=>{
+  if(moved||dragging||(ev.target.closest&&ev.target.closest('.pn button')))return;
+  const n=Date.now();
+  if(panel&&panel.tile===t){if(n-lastTap<330){lastTap=0;endPanel()}else lastTap=n;return}
+  if(n-lastTap<330){lastTap=0;open()}else lastTap=n;
+ });
+ if(panel&&panel.id===e.id){panel.tile=t;t.classList.add('open')}
 }
 function drawSince(){
- const now=Date.now(),box=$('#since'),y=box.scrollTop;
- const mine=all.filter(e=>e.c&&e.t<=now&&(!sel.size||sel.has(e.c)));
+ const now=Date.now(),box=$('#since'),y=box.scrollTop,first=!box.dataset.shown;
+ const mine=all.filter(e=>e.c&&e.t<=now&&(!sel.size||sel.has(e.c))).sort((p,q)=>p.t-q.t);
+ seq=mine;
  if(!mine.length){box.replaceChildren(el('p','none','Color an entry and it shows up here.'));return}
- const g=el('div','sg');
- for(const e of mine){
+ const g=el('div','sg'),rows=Math.ceil(mine.length/3),pos=i=>{const r=Math.floor(i/3),k=i%3;return [r,r%2===0?k:2-k]};
+ g.style.gridTemplateRows=Array.from({length:2*rows-1},(_,i)=>i%2?'28px':'auto').join(' ');
+ mine.forEach((e,i)=>{
+  const [r,c]=pos(i);
   const t=el('button','tile'+(e.img?' ph':''));t.type='button';t.style.setProperty('--c',COLORS[e.c-1]);
-  if(e.img){const i=document.createElement('img');i.alt='';i.draggable=false;i.src=e.img;t.append(i);t.append(el('span','cd'))}
+  t.style.gridRow=1+2*r;t.style.gridColumn=1+2*c;
+  if(e.img){const im=document.createElement('img');im.alt='';im.draggable=false;im.src=e.img;t.append(im);t.append(el('span','cd'))}
   else if(e.x){const tt=el('span','tt',e.x);tt.style.fontSize=(e.x.length<=18?15:e.x.length<=40?13:e.x.length<=80?11.5:10.5)+'px';t.append(tt)}
-  attachRing(t,e);
-  g.append(t);
- }
- box.replaceChildren(g);box.scrollTop=y;
+  attachRing(t,e);g.append(t);
+  if(i<mine.length-1){
+   const [r2,c2]=pos(i+1),h=r2===r,b=el('button','gl '+(h?'h':'v'));b.type='button';b.setAttribute('aria-label','Add here');b.dataset.a=e.id;
+   if(h){b.style.gridRow=1+2*r;b.style.gridColumn=2+2*Math.min(c,c2)}else{b.style.gridRow=2+2*r;b.style.gridColumn=1+2*c}
+   b.append(el('i'));b.onclick=()=>openPop(null,Math.round((e.t+mine[i+1].t)/2));g.append(b);
+  }
+ });
+ box.replaceChildren(g);box.scrollTop=first?box.scrollHeight:y;box.dataset.shown='1';
 }
 function setTab(t){
  tab=t;$('#tl').classList.toggle('on',t==='tl');$('#sn').classList.toggle('on',t==='sn');
@@ -472,7 +489,7 @@ function drawChip(){
 }
 $('#tl').onclick=()=>setTab('tl');$('#sn').onclick=()=>setTab('sn');
 setInterval(()=>{if(tab==='sn'&&$('#pop').hidden&&!ringBusy)drawSince()},60000);
-$('#sadd').onclick=()=>openPop(null,Date.now(),null);
+$('#sadd').onclick=()=>openPop(null,null,null);
 
 // ---- sync, the same list the Appreciation and Check-in sections use
 async function sync(){
