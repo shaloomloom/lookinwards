@@ -122,3 +122,5 @@ input{font:inherit;color:inherit;font-size:16px}
 #pic{position:relative;overflow:hidden}
 #pic #file{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px;cursor:pointer}
 .st{z-index:0}.mk{z-index:1}
+
+.mk.ph{border-radius:calc(var(--sz,28px)*.16)}.mk img{border-radius:inherit}

@@ -76,7 +76,7 @@ function commit(fn){
 // ---- time and space: one line that snakes up the page, right, up, left, up, right...
 // each row is one stretch of time (a decade, a year, a month or a week); zooming picks the stretch
 let lv=4,list=[],minT=0,maxT=0,H=0,lastPaint=-1e9,zooming=false,r0=new Date(),nRows=1,buckets=new Map(),X0=34,X1=356,W=322;
-let ROW=134,SZ=28,MS=32;const PADT=64,PADB=170,MX=34,LEVELS=5,SIZES=[28,34,44,60,76];
+let ROW=134,SZ=28,MS=32,OFF=0;const PADT=64,PADB=170,MX=34,LEVELS=5,SIZES=[28,34,44,60,76];
 const pad=n=>String(n).padStart(2,'0');
 const dayValue=t=>{const d=new Date(t);return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`};
 const fullDate=t=>new Date(t).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'});
@@ -99,7 +99,7 @@ function stepUnit(d,k){
 const rs=r=>stepUnit(r0,r).getTime();
 function rowOf(t){let g=Math.max(0,Math.floor((t-r0.getTime())/AVG[lv]));while(g>0&&t<rs(g))g--;while(t>=rs(g+1))g++;return g}
 const rowTop=r=>PADT+(nRows-1-r)*ROW;
-const lineY=r=>rowTop(r)+ROW-42;
+const lineY=r=>rowTop(r)+ROW-42-OFF;
 const xOf=(r,t)=>{const a=rs(r),f=Math.max(0,Math.min(1,(t-a)/(rs(r+1)-a)));return r%2===0?X0+f*W:X1-f*W};
 const yOf=t=>rowTop(rowOf(t))+ROW/2;
 function tOfXY(x,y){
@@ -116,7 +116,7 @@ function bounds(){
 }
 function build(){
  const cw=scroller.clientWidth||390;X0=MX;X1=cw-MX;W=X1-X0;
- SZ=SIZES[lv];MS=SZ+4;ROW=Math.max(134,Math.ceil(2.85*SZ+60));layer.style.setProperty('--sz',SZ+'px');
+ SZ=SIZES[lv];MS=SZ+4;OFF=Math.max(0,Math.round(SZ/2-4));ROW=Math.max(134,Math.ceil(2.5*SZ+66))+OFF;layer.style.setProperty('--sz',SZ+'px');
  bounds();r0=floorUnit(minT);nRows=rowOf(maxT-1)+1;
  H=Math.round(PADT+nRows*ROW+PADB);canvas.style.height=H+'px';
  buckets=new Map();
@@ -156,13 +156,13 @@ function paint(){
   if(now<e)seg(Math.max(now,from),e,'fu');
   if(r+1<nRows){const right=r%2===0,c=abs('cn '+(right?'r':'l')+(e>now?' fu':''),right?X1:X0-16,lineY(r+1)-1,16,ROW+2)}
   // the title of the stretch, and its ticks
-  const tt=abs('rt'+(r%2?' rr':''),r%2?X1-200:X0,ly+25,200,16,rowTitle(r));
+  const tt=abs('rt'+(r%2?' rr':''),r%2?X1-200:X0,ly+25+OFF,200,16,rowTitle(r));
   for(const [t,label,major] of ticksOf(r)){
    if(t<from)continue;const x=xOf(r,t);
    abs('tick'+(major?' mj':''),x-.5,ly+2,1,major?8:5);
-   if(label){const l=abs('tl',x-30,ly+9,60,14,label)}
+   if(label){const l=abs('tl',x-30,ly+9+OFF,60,14,label)}
   }
-  if(now>=s&&now<e){abs('nowdot',xOf(r,now)-7,ly-7,14,14);abs('nowtag',xOf(r,now)-20,ly+25,40,14,'Now')}
+  if(now>=s&&now<e){abs('nowdot',xOf(r,now)-7,ly-7,14,14);abs('nowtag',xOf(r,now)-20,ly+25+OFF,40,14,'Now')}
  }
  // entries on top of the line; close ones go to a second level, then gather into one marker
  for(let r=rLo;r<=rHi;r++){
@@ -180,7 +180,7 @@ function paint(){
   }
   for(const g of gs){
    const first=g.items[0],many=g.items.length>1,withImg=g.items.find(i=>i.img),col=g.items.find(i=>i.c);
-   const top=ly-Math.round(SZ*.85)-g.lane*(SZ+6);
+   const top=Math.round(ly-SZ/2)-g.lane*(SZ+6);
    const st=el('div','st');st.style.left=g.x+'px';st.style.top=(top+SZ)+'px';st.style.height=Math.max(0,ly-top-SZ)+'px';frag.append(st);
    const a=el('button','mk'+(withImg?' ph':' dot'));a.type='button';a.style.left=(g.x-SZ/2)+'px';a.style.top=top+'px';
    if(col)a.style.setProperty('--c',COLORS[col.c-1]);
