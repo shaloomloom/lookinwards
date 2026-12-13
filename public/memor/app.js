@@ -514,6 +514,6 @@ function session(user){
 }
 // show what is on this device right away; sign-in confirms it a moment later
 try{const last=localStorage.getItem('lookinwards-memor-last');if(last){owner=last;items=JSON.parse(localStorage.getItem(key()))||[];lv=LEVELS-1;all=read();list=all}}catch{owner=null;items=[];all=[];list=[]}
-build();toNow(false);paint();setTab('sn');drawChip();
+build();toNow(false);paint();setTab('tl');drawChip();
 watchAccount(session);
 addEventListener('focus',()=>{sync()});addEventListener('online',sync);
