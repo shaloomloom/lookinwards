@@ -75,23 +75,25 @@ function commit(fn){
 
 // ---- time and space: one line that snakes up the page, right, up, left, up, right...
 // each row is one stretch of time (a decade, a year, a month or a week); zooming picks the stretch
-let lv=1,list=[],minT=0,maxT=0,H=0,lastPaint=-1e9,zooming=false,r0=new Date(),nRows=1,buckets=new Map(),X0=34,X1=356,W=322;
-const ROW=134,PADT=64,PADB=170,MX=34,MS=30,LEVELS=4;
+let lv=4,list=[],minT=0,maxT=0,H=0,lastPaint=-1e9,zooming=false,r0=new Date(),nRows=1,buckets=new Map(),X0=34,X1=356,W=322;
+const ROW=134,PADT=64,PADB=170,MX=34,MS=30,LEVELS=5;
 const pad=n=>String(n).padStart(2,'0');
 const dayValue=t=>{const d=new Date(t);return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};
 const fullDate=t=>new Date(t).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'});
 const el=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!=null)n.textContent=txt;return n};
-const AVG=[3652.5*D,365.25*D,30.44*D,7*D];
+const AVG=[3652.5*D,365.25*D,30.44*D,7*D,D];
 function floorUnit(t){const d=new Date(t);
  if(lv===0)return new Date(Math.floor(d.getFullYear()/10)*10,0,1);
  if(lv===1)return new Date(d.getFullYear(),0,1);
  if(lv===2)return new Date(d.getFullYear(),d.getMonth(),1);
+ if(lv===4)return new Date(d.getFullYear(),d.getMonth(),d.getDate());
  return new Date(d.getFullYear(),d.getMonth(),d.getDate()-d.getDay());
 }
 function stepUnit(d,k){
  if(lv===0)return new Date(d.getFullYear()+10*k,0,1);
  if(lv===1)return new Date(d.getFullYear()+k,0,1);
  if(lv===2)return new Date(d.getFullYear(),d.getMonth()+k,1);
+ if(lv===4)return new Date(d.getFullYear(),d.getMonth(),d.getDate()+k);
  return new Date(d.getFullYear(),d.getMonth(),d.getDate()+7*k);
 }
 const rs=r=>stepUnit(r0,r).getTime();
@@ -107,6 +109,9 @@ function tOfXY(x,y){
 function bounds(){
  let lo=new Date(1800,0,1).getTime(),hi=new Date(2301,0,1).getTime();
  for(const e of all){if(e.t<lo)lo=new Date(new Date(e.t).getFullYear()-5,0,1).getTime();if(e.t>=hi)hi=new Date(new Date(e.t).getFullYear()+6,0,1).getTime()}
+ if(lv===4){ // days: only around your entries and today, so the page stays a sane height
+  const ts=[Date.now(),...all.map(e=>e.t)];lo=new Date(new Date(Math.min(...ts)).getFullYear()-1,0,1).getTime();hi=new Date(new Date(Math.max(...ts)).getFullYear()+3,0,1).getTime();
+ }
  minT=lo;maxT=hi;
 }
 function build(){
@@ -123,6 +128,7 @@ function rowTitle(r){
  if(lv===0)return d.getFullYear()+'s';
  if(lv===1)return String(d.getFullYear());
  if(lv===2)return d.toLocaleDateString(undefined,{month:'long',year:'numeric'});
+ if(lv===4)return d.toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long',year:'numeric'});
  return d.getDate()+(d.getMonth()!==e.getMonth()?' '+MON[d.getMonth()]:'')+' – '+e.getDate()+' '+MON[e.getMonth()]+(d.getFullYear()!==e.getFullYear()?' '+e.getFullYear():'');
 }
 function ticksOf(r){
@@ -130,6 +136,7 @@ function ticksOf(r){
  if(lv===0)for(let k=0;k<10;k++){const t=new Date(d.getFullYear()+k,0,1);out.push([t.getTime(),'’'+pad(t.getFullYear()%100),k===0])}
  else if(lv===1)for(let k=0;k<12;k++)out.push([new Date(d.getFullYear(),k,1).getTime(),MON[k],k===0]);
  else if(lv===2){const n=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();for(let k=1;k<=n;k++)out.push([new Date(d.getFullYear(),d.getMonth(),k).getTime(),(k===1||k%7===1)&&k<=29?String(k):'',k===1])}
+ else if(lv===4)for(let k=0;k<24;k+=3){const t=new Date(d.getFullYear(),d.getMonth(),d.getDate(),k);out.push([t.getTime(),k%6===0?pad(k)+':00':'',k===0])}
  else for(let k=0;k<7;k++){const t=new Date(d.getFullYear(),d.getMonth(),d.getDate()+k);out.push([t.getTime(),t.toLocaleDateString(undefined,{weekday:'short',day:'numeric'}),k===0])}
  return out;
 }
@@ -172,8 +179,8 @@ function paint(){
   }
   for(const g of gs){
    const first=g.items[0],many=g.items.length>1,withImg=g.items.find(i=>i.img),col=g.items.find(i=>i.c);
-   const top=ly-5-28-g.lane*29;
-   const st=el('div','st');st.style.left=g.x+'px';st.style.top=(top+28)+'px';st.style.height=(ly-top-28)+'px';frag.append(st);
+   const top=ly-14-g.lane*29;
+   const st=el('div','st');st.style.left=g.x+'px';st.style.top=(top+28)+'px';st.style.height=Math.max(0,ly-top-28)+'px';frag.append(st);
    const a=el('button','mk'+(withImg?' ph':' dot'));a.type='button';a.style.left=(g.x-14)+'px';a.style.top=top+'px';
    if(col)a.style.setProperty('--c',COLORS[col.c-1]);
    if(withImg){const i=document.createElement('img');i.alt='';i.draggable=false;i.src=withImg.img;a.append(i)}else a.append(el('i'));
@@ -249,7 +256,7 @@ function tapGroup(g,top){
  if(g.items.length===1){openPop(g.items[0].id,null,top+14-scroller.scrollTop);return}
  const midY=top+14-scroller.scrollTop;
  if(lv<LEVELS-1){zoomBy(1,Math.max(80,Math.min(scroller.clientHeight-160,midY)),g.x);return}
- const pk=$('#pick');pk.replaceChildren(...g.items.map(e=>{const b=el('button');b.type='button';b.append(el('small',null,new Date(e.t).toLocaleDateString(undefined,{weekday:'short',day:'numeric'})),document.createTextNode(e.x||'Photo'));b.onclick=()=>{closeAll();openPop(e.id)};return b}));
+ const pk=$('#pick');pk.replaceChildren(...g.items.map(e=>{const b=el('button');b.type='button';b.append(el('small',null,lv===4?new Date(e.t).toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'}):new Date(e.t).toLocaleDateString(undefined,{weekday:'short',day:'numeric'})),document.createTextNode(e.x||'Photo'));b.onclick=()=>{closeAll();openPop(e.id)};return b}));
  pk.style.top=Math.max(70,Math.min(scroller.clientHeight-60-g.items.length*38,midY+30))+'px';
  pk.hidden=false;$('#veil').hidden=false;
 }
@@ -413,7 +420,7 @@ function session(user){
  account=user;owner=user?.uid||'device';closeAll();
  try{items=JSON.parse(localStorage.getItem(key()))||[]}catch{items=[]}
  if(migrate())keep();
- note('');lv=1;sel.clear();all=read();list=all;build();toNow(false);paint();drawChip();$('#hint').hidden=!!all.length;
+ note('');lv=LEVELS-1;sel.clear();all=read();list=all;build();toNow(false);paint();drawChip();$('#hint').hidden=!!all.length;
  sync();
 }
 list=[];build();toNow(false);paint();watchAccount(session);
