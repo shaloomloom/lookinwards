@@ -529,6 +529,22 @@ function anchor(){const r=items.find(r=>r.id===ANCHOR&&!r.gone),v=r&&info(r);ret
 const dayNow=()=>{const a=anchor();return a?a.d+(todayDay()-a.on):null};
 function setAnchor(n){commit(()=>{const row=items.find(r=>r.id===ANCHOR);put(ANCHOR,{k:'b',s:'anchor',d:n,on:todayDay(),t:Date.now()},row?.at)})}
 let stEdit=null,stDraft=null,statusDay='';
+const ICON={cam:'<path d="M4 8h3l1.500-2h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.200"/>',ok:'<path d="m5.500 12.500 4.200 4.200L19 7.500"/>',bin:'<path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/>',plus:'<path d="M12 5v14M5 12h14"/>',minus:'<path d="M6 12h12"/>'};
+const svgI=n=>{const s=document.createElementNS(NS,'svg');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('aria-hidden','true');s.innerHTML=ICON[n];return s};
+// press and hold: one step at once, then it repeats and speeds up the longer it is held
+function holdBtn(b,step,done){
+ let t0=0,tm=0,on=false;
+ const tick=()=>{const s=(Date.now()-t0)/1000,m=s<1?1:s<2.5?10:s<4.5?100:1000;step(m);tm=setTimeout(tick,s<1?110:70)};
+ const stop=()=>{if(!on)return;on=false;clearTimeout(tm);done&&done()};
+ b.addEventListener('pointerdown',ev=>{ev.preventDefault();ev.stopPropagation();on=true;t0=Date.now();try{b.setPointerCapture(ev.pointerId)}catch{}step(1);tm=setTimeout(tick,420)});
+ ['pointerup','pointercancel','lostpointercapture'].forEach(n=>b.addEventListener(n,stop));
+ b.addEventListener('contextmenu',ev=>ev.preventDefault());
+ b.addEventListener('click',ev=>ev.stopPropagation());
+}
+const rb=(icon,cls,label)=>{const b=el('button',cls);b.type='button';b.setAttribute('aria-label',label);b.append(svgI(icon));return b};
+const clampDay=n=>Math.max(0,Math.min(60000,n));
+function dayNow0(){return dayNow()??0}
+function setAnchor0(n){setAnchor(clampDay(n))}
 function tileRows(){return read().filter(e=>e.c===TILE).sort((a,b)=>b.t-a.t||b.at-a.at)}
 function saveTile(e,day,x,img){
  const id=e?.id||crypto.randomUUID(),now=Date.now();
@@ -542,61 +558,61 @@ function saveTile(e,day,x,img){
   put(id,{k:'n',t:day,x,pc,pv,ic,c:TILE},e?.at);
  });
 }
-function editor(e){
- const cur=dayNow();stDraft={img:undefined};
- const c=el('section','cd ed'),top=el('div','et2');
- const pic=el('label','pa');pic.setAttribute('aria-label','Photo');
- const im=el('img');im.hidden=!e?.img;if(e?.img)im.src=e.img;
- const ic=el('span');ic.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l1.500-2h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.200"/></svg>';ic.style.display=e?.img?'none':'';
+const fs=n=>(n>70?11:n>35?13:n>14?15:18)+'px';
+function editTile(e){
+ let day=e?e.t:dayNow0();stDraft={img:undefined};
+ const t=el('div','tl2 editing');
+ const im=el('img');im.alt='';if(e?.img)im.src=e.img;
+ const has=()=>stDraft.img!==undefined?!!stDraft.img:!!e?.img;
+ const tx=el('textarea','tx');tx.rows=1;tx.maxLength=140;tx.placeholder='Text';tx.value=e?.x||'';tx.dir='auto';
+ const fit=()=>{tx.style.fontSize=fs(tx.value.length);tx.style.height='auto';tx.style.height=Math.min(tx.scrollHeight,84)+'px'};
+ tx.oninput=fit;
+ const show=()=>{im.hidden=!has();tx.hidden=has();t.classList.toggle('ph',has());if(!has())fit()};
+ const tb=el('div','tb'),cam=el('label','cb');cam.setAttribute('aria-label','Photo');cam.append(svgI('cam'));
  const f=el('input');f.type='file';f.accept='image/*';
- f.onchange=async()=>{const file=f.files[0];if(!file)return;try{const s=await squareJpeg(file);stDraft.img=s;im.src=s;im.hidden=false;ic.style.display='none';f.value='';err.textContent=''}catch{err.textContent='Could not read that photo.'}};
- pic.append(im,ic,f);
- const tx=el('textarea');tx.rows=3;tx.maxLength=140;tx.placeholder='Write something';tx.value=e?.x||'';tx.dir='auto';
- top.append(pic,tx);
- const row=el('div','dr'),dn=el('input');dn.type='number';dn.inputMode='numeric';dn.min='0';dn.step='1';dn.placeholder='Day';dn.value=e?e.t:(cur??'');
- row.append(el('small',null,'Day'),dn);
- const err=el('p','err');
- const ft=el('footer');
- if(e){const d=el('button','del','Delete');d.type='button';d.onclick=()=>{if(!d.classList.contains('armed')){d.classList.add('armed');d.textContent='Tap again';setTimeout(()=>{d.classList.remove('armed');d.textContent='Delete'},2500);return}stEdit=null;deleteEntry(e)};ft.append(d)}
- ft.append(el('span'));
- const cn=el('button',null,'Cancel');cn.type='button';cn.onclick=()=>{stEdit=null;drawStatus()};
- const sv=el('button','sv2','Save');sv.type='button';sv.onclick=()=>{
-  const day=parseInt(dn.value,10),x=tx.value.trim().slice(0,140),has=stDraft.img!==undefined?!!stDraft.img:!!e?.img;
-  if(!(day>=0&&day<=60000)){err.textContent='Add a day number.';return}
-  if(!x&&!has){err.textContent='Add a photo or some text.';return}
-  const keepE=e;stEdit=null;
-  if(!saveTile(keepE,day,x,stDraft.img)){err.textContent=storeFull?'Not enough space on this device. Remove an old photo and try again.':'Could not save. Try again.';stEdit=keepE||'new';drawStatus()}
+ f.onchange=async()=>{const file=f.files[0];if(!file)return;try{stDraft.img=await squareJpeg(file);im.src=stDraft.img;f.value='';show()}catch{note('Could not read that photo.')}};
+ cam.append(f);tb.append(cam);
+ if(e){const d=rb('bin','cb','Delete');d.onclick=()=>{if(!d.classList.contains('armed')){d.classList.add('armed');setTimeout(()=>d.classList.remove('armed'),2500);return}stEdit=null;deleteEntry(e)};tb.append(d)}
+ const ok=rb('ok','cb ok','Save');
+ ok.onclick=()=>{
+  const x=tx.value.trim().slice(0,140);
+  if(!x&&!has()){stEdit=null;paintStatus();return}
+  const keep=e;stEdit=null;
+  if(!saveTile(keep,day,x,stDraft.img)){note(storeFull?'Not enough space on this device. Remove an old photo and try again.':'Could not save. Try again.');stEdit=keep||'new';paintStatus()}
  };
- ft.append(cn,sv);c.append(top,row,err,ft);
- setTimeout(()=>{try{tx.focus({preventScroll:true})}catch{}},30);
- return c;
+ tb.append(ok);
+ const ds=el('div','dsel'),num=el('span',null,fmt(day));
+ const mn=rb('minus','ds','Minus'),pl=rb('plus','ds','Plus');
+ holdBtn(mn,m=>{day=clampDay(day-m);num.textContent=fmt(day)});holdBtn(pl,m=>{day=clampDay(day+m);num.textContent=fmt(day)});
+ ds.append(mn,num,pl);
+ t.append(im,tx,tb,ds);show();
+ setTimeout(()=>{fit();if(!has())try{tx.focus({preventScroll:true})}catch{}},30);
+ return t;
 }
-function drawStatus(){
+function drawStatus(){if(stEdit)return;paintStatus()}
+function paintStatus(){
  const box=$('#sc');if(!box)return;
- if(stEdit)return;
  statusDay=String(todayDay());const ys=box.scrollTop,cur=dayNow(),out=[];
- const top=el('section','cd sm'),n=el('input');n.type='number';n.inputMode='numeric';n.min='0';n.step='1';n.className='big';n.placeholder='Days';n.setAttribute('aria-label','Days since I was born');
- n.value=cur==null?'':cur;
- n.onchange=()=>{const v=parseInt(n.value,10);if(v>=0&&v<=60000)setAnchor(v);else n.value=cur==null?'':cur};
- top.append(n,el('small',null,'days since I was born'));
- const ad=el('button','ca addt');ad.type='button';ad.setAttribute('aria-label','Add');ad.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
- ad.onclick=()=>{stEdit='new';box.replaceChildren(top,grid([],null));};
- top.append(ad);
- box.replaceChildren(top,grid(tileRows(),cur));box.scrollTop=ys;
- function grid(rows,cur){
-  const g=el('div','tg');
-  if(stEdit==='new')g.append(editor(null));
-  for(const e of rows){
-   const b=el('button','tl2'+(cur!=null&&e.t>cur?' fut':'')+(e.img?' ph':''));b.type='button';
-   if(e.img){const im=el('img');im.alt='';im.src=e.img;b.append(im)}
-   else{const s=el('span','tx',e.x);s.style.fontSize=(e.x.length>70?11:e.x.length>35?13:e.x.length>14?15:18)+'px';b.append(s)}
-   b.append(el('i','dy',fmt(e.t)));
-   b.onclick=()=>{stEdit=e;const at=b;g.replaceChild(editor(e),at)};
-   g.append(b);
-  }
-  return g;
+ // the number at the top: minus and plus, hold to run
+ const top=el('div','nb'),num=el('span','big',fmt(cur??0)),mn=rb('minus','nbb','Minus'),pl=rb('plus','nbb','Plus');
+ let v=cur??0;
+ const bump=m=>{v=clampDay(v+m);num.textContent=fmt(v)};
+ holdBtn(mn,m=>bump(-m),()=>setAnchor0(v));holdBtn(pl,m=>bump(m),()=>setAnchor0(v));
+ top.append(mn,num,pl);
+ const g=el('div','tg');
+ if(stEdit==='new')g.append(editTile(null));
+ for(const e of tileRows()){
+  if(stEdit&&stEdit!=='new'&&stEdit.id===e.id){g.append(editTile(e));continue}
+  const b=el('button','tl2'+(cur!=null&&e.t>cur?' fut':'')+(e.img?' ph':''));b.type='button';
+  if(e.img){const im=el('img');im.alt='';im.src=e.img;b.append(im)}
+  else{const s=el('span','tx',e.x);s.style.fontSize=fs(e.x.length);b.append(s)}
+  b.append(el('i','dy',fmt(e.t)));
+  b.onclick=()=>{if(stEdit)return;stEdit=e;paintStatus()};
+  g.append(b);
  }
+ box.replaceChildren(top,g);box.scrollTop=ys;
 }
+{const fab=rb('plus','fab','New');fab.onclick=()=>{if(stEdit)return;stEdit='new';paintStatus();$('#sc').scrollTo({top:0})};document.body.append(fab)}
 setInterval(()=>{if(!stEdit&&statusDay&&statusDay!==String(todayDay()))drawStatus()},30000);
 // show what is on this device right away; sign-in confirms it a moment later
 try{const last=localStorage.getItem('lookinwards-memor-last');if(last){owner=last;items=JSON.parse(localStorage.getItem(key()))||[];lv=LEVELS-1;all=read();list=all}}catch{owner=null;items=[];all=[];list=[]}
