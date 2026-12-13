@@ -312,7 +312,7 @@ function openPop(id,at,ay){
  closeAll();
  editing=id?read().find(e=>e.id===id):null;if(id&&!editing)return;
  draft={img:undefined};const e=editing;
- $('#x').value=e?.x||'';whenT=e?e.t:(at||Date.now());whenDirty=!e&&!!at;$('#pop').classList.toggle('up',ay!=null&&ay>scroller.clientHeight*.45);
+ $('#x').value=e?.x||'';whenT=e?e.t:(at||Date.now());whenDirty=!e&&!!at;$('#ago').textContent=e?elapsedText(Date.now()-e.t)+(Date.now()-e.t<6e4?'':' ago'):'';$('#pop').classList.toggle('up',ay!=null&&ay>scroller.clientHeight*.45);
  setPic(e?.img||'');$('#err').textContent='';
  $('#del').hidden=!e;$('#del').classList.remove('armed');
  colorSel=e?(e.c||0):4;drawCols();
@@ -355,7 +355,7 @@ $('#pop').onsubmit=ev=>{
   }
   put(id,{k:'n',t,x,pc,pv,ic,c:colorSel},e?.at);
  });
- if(ok){const tt=t;closeAll();const y=yOf(tt),top=scroller.scrollTop;if(y<top+40||y>top+scroller.clientHeight-120)scroller.scrollTo({top:Math.max(0,y-scroller.clientHeight*.4),behavior:'smooth'})}else $('#err').textContent=storeFull?'Not enough space on this device. Remove an old photo and try again.':'Could not save. Try again.';
+ if(ok){const tt=t;closeAll();if(!e&&tab==='sn')$('#since').scrollTo({top:0,behavior:'smooth'});const y=yOf(tt),top=scroller.scrollTop;if(y<top+40||y>top+scroller.clientHeight-120)scroller.scrollTo({top:Math.max(0,y-scroller.clientHeight*.4),behavior:'smooth'})}else $('#err').textContent=storeFull?'Not enough space on this device. Remove an old photo and try again.':'Could not save. Try again.';
 };
 
 // ---- since: how long ago each color last happened
@@ -386,77 +386,72 @@ function ringSVG(ms){
  sv.set=ms=>{dec.setAttribute('stroke-dasharray',(Math.min(1,ms/DECADE)*100).toFixed(2)+' 300');mon.setAttribute('stroke-dasharray',(Math.min(1,ms/MONTH)*100).toFixed(2)+' 300')};
  sv.set(ms);return sv;
 }
-let ringBusy=false,panel=null,seq=[],drag=null; // panel: {id,tile}; seq: the entries in the grid, oldest first
+let ringBusy=false,seq=[],drag=null; // seq: the entries in the grid, oldest first
 function deleteEntry(e){commit(()=>{for(const r of items){if(r.gone)continue;const v=info(r);if(r.id===e.id||(v&&v.k==='i'&&v.c===e.id))put(r.id,{k:'x'},r.at,1)}})}
-function endPanel(){if(!panel)return;const w=panel;panel=null;ringBusy=false;w.tile.classList.remove('open')}
-addEventListener('pointerdown',ev=>{if(panel&&!panel.tile.contains(ev.target))endPanel()},true);
-// where does a dropped entry land? between its new neighbours in time
-function dropTime(id,target){
- const arr=seq.filter(x=>x.id!==id),now=Date.now();let prev,next;
- if(target.gap!=null){const i=arr.findIndex(x=>x.id===target.gap);prev=arr[i];next=arr[i+1]}
- else{const i=arr.findIndex(x=>x.id===target.tile);prev=arr[i-1];next=arr[i]}
- if(prev&&next)return Math.round((prev.t+next.t)/2);
- if(prev)return Math.min(now,Math.max(prev.t+60000,now));
- if(next)return next.t-7*DD;
- return now;
+// the tiles sit along a slalom path (their centres, in time order); a dragged tile glides along it and its date follows
+function pathCenters(){return [...document.querySelectorAll('#since .tile:not(.ghost)')].map(t=>{const r=t.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]})}
+function projectOnPath(P,x,y){
+ const n=P.length,pts=P.slice();
+ if(n>=2){pts.unshift([2*P[0][0]-P[1][0],2*P[0][1]-P[1][1]]);pts.push([2*P[n-1][0]-P[n-2][0],2*P[n-1][1]-P[n-2][1]])}
+ else{pts.unshift([P[0][0]-110,P[0][1]]);pts.push([P[0][0]+110,P[0][1]])}
+ let best=null;
+ for(let k=0;k<pts.length-1;k++){
+  const A=pts[k],B=pts[k+1],dx=B[0]-A[0],dy=B[1]-A[1],l2=dx*dx+dy*dy||1;
+  const s=Math.max(0,Math.min(1,((x-A[0])*dx+(y-A[1])*dy)/l2)),px=A[0]+s*dx,py=A[1]+s*dy,d=Math.hypot(x-px,y-py);
+  if(!best||d<best.d)best={d,u:k-1+s,x:px,y:py};
+ }
+ return best;
+}
+function glideTime(id,u){
+ const n=seq.length,i0=seq.findIndex(x=>x.id===id),now=Date.now(),pts=[];
+ seq.forEach((x,i)=>{if(i!==i0)pts.push([i,x.t])});
+ if(!pts.length)return now;
+ if(u<=pts[0][0])return Math.min(now,Math.round(pts[0][1]-(pts[0][0]-u)*7*DD));
+ for(let m=0;m<pts.length-1;m++)if(u<=pts[m+1][0]){const [ua,ta]=pts[m],[ub,tb]=pts[m+1];return Math.round(ta+(tb-ta)*(u-ua)/(ub-ua))}
+ const [lu,lt]=pts[pts.length-1];
+ return Math.min(now,Math.round(lt+(now-lt)*Math.min(1,(u-lu)/Math.max(.5,n-lu))));
 }
 function startDrag(t,e,ev){
- const box=$('#since'),gh=t.cloneNode(true);gh.classList.add('ghost');gh.classList.remove('open');
+ const box=$('#since'),gh=t.cloneNode(true);gh.classList.add('ghost');
  const r=t.getBoundingClientRect();gh.style.width=r.width+'px';gh.style.height=r.height+'px';document.body.append(gh);
- drag={e,gh,hit:null,y:ev.clientY,timer:0};t.classList.add('lift');
- const place=(x,y)=>{gh.style.left=x+'px';gh.style.top=y+'px'};place(ev.clientX,ev.clientY);
- const mark=el_=>{if(drag.hit===el_)return;drag.hit?.classList.remove('dt');drag.hit=el_;el_?.classList.add('dt')};
+ const lab=el('span','glide');gh.append(lab);
+ drag={e,gh,y:ev.clientY,timer:0,t:e.t};t.classList.add('lift');ringBusy=true;
  const move=m=>{
-  drag.y=m.clientY;place(m.clientX,m.clientY);
-  const u=document.elementFromPoint(m.clientX,m.clientY),c=u&&u.closest&&u.closest('.gl,.tile');
-  mark(c&&c!==t&&!c.classList.contains('ghost')?c:null);
+  drag.y=m.clientY;
+  const P=pathCenters(),b=projectOnPath(P,m.clientX,m.clientY);
+  gh.style.left=b.x+'px';gh.style.top=b.y+'px';
+  drag.t=glideTime(e.id,b.u);lab.textContent=elapsedText(Date.now()-drag.t);
  };
+ move(ev);
  drag.timer=setInterval(()=>{const h=innerHeight;if(drag.y<110)box.scrollTop-=14;else if(drag.y>h-90)box.scrollTop+=14},30);
  const fin=m=>{
   removeEventListener('pointermove',move);removeEventListener('pointerup',fin);removeEventListener('pointercancel',fin);
-  clearInterval(drag.timer);gh.remove();t.classList.remove('lift');
-  const h=drag.hit;h?.classList.remove('dt');drag=null;
-  if(m.type==='pointercancel'||!h)return;
-  const tg=h.classList.contains('gl')?{gap:h.dataset.a}:{tile:h.dataset.id};
-  const t2=dropTime(e.id,tg);
-  endPanel();commit(()=>put(e.id,{k:'n',t:t2,x:e.x||'',pc:e.pc||'',pv:e.pv||0,ic:e.ic||0,c:e.c},e.at));
+  clearInterval(drag.timer);gh.remove();t.classList.remove('lift');ringBusy=false;
+  const t2=drag.t;drag=null;
+  if(m.type==='pointercancel'||Math.abs(t2-e.t)<6e4){drawSince();return}
+  commit(()=>put(e.id,{k:'n',t:t2,x:e.x||'',pc:e.pc||'',pv:e.pv||0,ic:e.ic||0,c:e.c},e.at));
  };
  addEventListener('pointermove',move);addEventListener('pointerup',fin);addEventListener('pointercancel',fin);
 }
 function attachRing(t,e){
- const ms0=Math.max(0,Date.now()-e.t),sv=ringSVG(ms0);t.append(sv);
- const pn=el('div','pn'),txt=el('span','pt',elapsedText(ms0));
- const mkb=(cls,label,svg)=>{const b=el('button',cls);b.type='button';b.setAttribute('aria-label',label);b.innerHTML=svg;b.onpointerdown=ev=>ev.stopPropagation();return b};
- const ic=d=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+d+'"/></svg>';
- const del=mkb('pdel','Delete',ic('M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12')),ed=mkb('ped','Edit',ic('M4 20h4L19 9l-4-4L4 16zM13 7l4 4'));
- del.onclick=ev=>{ev.stopPropagation();panel=null;ringBusy=false;deleteEntry(e)};
- ed.onclick=ev=>{ev.stopPropagation();endPanel();openPop(e.id)};
- pn.append(ed,del,txt);t.append(pn);
- t.dataset.id=e.id;
- const open=()=>{if(panel&&panel.tile!==t)endPanel();panel={id:e.id,tile:t};ringBusy=true;t.classList.add('open')};
+ t.append(ringSVG(Math.max(0,Date.now()-e.t)));
  t.addEventListener('contextmenu',ev=>ev.preventDefault());
- let lastTap=0,x0=0,y0=0,moved=false,dragging=false;
+ let x0=0,y0=0,moved=false,dragging=false;
  t.addEventListener('pointerdown',ev=>{x0=ev.clientX;y0=ev.clientY;moved=false;dragging=false});
  t.addEventListener('pointermove',ev=>{
-  if(Math.hypot(ev.clientX-x0,ev.clientY-y0)>9){
-   moved=true;
-   if(!dragging&&t.classList.contains('open')&&!drag&&ev.buttons!==0&&!(ev.target.closest&&ev.target.closest('.pn button'))){dragging=true;startDrag(t,e,ev)}
-  }
+  const dx=ev.clientX-x0,dy=ev.clientY-y0;
+  if(Math.hypot(dx,dy)>9)moved=true;
+  if(!dragging&&!drag&&ev.buttons!==0&&Math.abs(dx)>10&&Math.abs(dx)>Math.abs(dy)*1.2){dragging=true;try{t.setPointerCapture(ev.pointerId)}catch{};startDrag(t,e,ev)}
  });
- t.addEventListener('pointerup',ev=>{
-  if(moved||dragging||(ev.target.closest&&ev.target.closest('.pn button')))return;
-  const n=Date.now();
-  if(panel&&panel.tile===t){if(n-lastTap<330){lastTap=0;endPanel()}else lastTap=n;return}
-  if(n-lastTap<330){lastTap=0;open()}else lastTap=n;
- });
- if(panel&&panel.id===e.id){panel.tile=t;t.classList.add('open')}
+ t.addEventListener('pointerup',()=>{if(!moved&&!dragging)openPop(e.id)});
 }
 function drawSince(){
- const now=Date.now(),box=$('#since'),y=box.scrollTop,first=!box.dataset.shown;
+ const now=Date.now(),box=$('#since'),y=box.scrollTop;
  const mine=all.filter(e=>e.c&&e.t<=now&&(!sel.size||sel.has(e.c))).sort((p,q)=>p.t-q.t);
  seq=mine;
  if(!mine.length){box.replaceChildren(el('p','none','Color an entry and it shows up here.'));return}
- const g=el('div','sg'),rows=Math.ceil(mine.length/3),pos=i=>{const r=Math.floor(i/3),k=i%3;return [r,r%2===0?k:2-k]};
+ const g=el('div','sg'),rows=Math.ceil(mine.length/3);
+ const pos=i=>{const r=Math.floor(i/3),k=i%3;return [rows-1-r,r%2===0?k:2-k]}; // newest rows on top, oldest at the bottom
  g.style.gridTemplateRows=Array.from({length:2*rows-1},(_,i)=>i%2?'28px':'auto').join(' ');
  mine.forEach((e,i)=>{
   const [r,c]=pos(i);
@@ -466,12 +461,12 @@ function drawSince(){
   else if(e.x){const tt=el('span','tt',e.x);tt.style.fontSize=(e.x.length<=18?15:e.x.length<=40?13:e.x.length<=80?11.5:10.5)+'px';t.append(tt)}
   attachRing(t,e);g.append(t);
   if(i<mine.length-1){
-   const [r2,c2]=pos(i+1),h=r2===r,b=el('button','gl '+(h?'h':'v'));b.type='button';b.setAttribute('aria-label','Add here');b.dataset.a=e.id;
-   if(h){b.style.gridRow=1+2*r;b.style.gridColumn=2+2*Math.min(c,c2)}else{b.style.gridRow=2+2*r;b.style.gridColumn=1+2*c}
-   b.append(el('i'));b.onclick=()=>openPop(null,Math.round((e.t+mine[i+1].t)/2));g.append(b);
+   const [r2,c2]=pos(i+1),h=r2===r,b=el('span','gl '+(h?'h':'v'));
+   if(h){b.style.gridRow=1+2*r;b.style.gridColumn=2+2*Math.min(c,c2)}else{b.style.gridRow=2+2*r2;b.style.gridColumn=1+2*c}
+   b.append(el('i'));g.append(b);
   }
  });
- box.replaceChildren(g);box.scrollTop=first?box.scrollHeight:y;box.dataset.shown='1';
+ box.replaceChildren(g);box.scrollTop=y;
 }
 function setTab(t){
  tab=t;$('#tl').classList.toggle('on',t==='tl');$('#sn').classList.toggle('on',t==='sn');

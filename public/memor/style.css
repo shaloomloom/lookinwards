@@ -241,3 +241,12 @@ input{font:inherit;color:inherit;font-size:16px}
 .sg{grid-template-columns:minmax(0,1fr) 28px minmax(0,1fr) 28px minmax(0,1fr)}
 .gl{min-height:28px;min-width:28px}
 .gl.h i,.gl.v i{opacity:.7}
+
+/* no panel any more: tap opens the card, a sideways drag glides the tile along the slalom */
+.tile{touch-action:pan-y}
+.tile .pn{display:none!important}
+.gl{pointer-events:none}
+.gl::after{display:none}
+.tile .glide{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);padding:4px 10px;border-radius:999px;background:rgba(0,0,0,.72);color:#fff;font-size:11.5px;font-weight:600;white-space:nowrap;z-index:5}
+#ago{margin:0;font-size:13px;color:var(--mut);min-height:0}
+#ago:empty{display:none}
