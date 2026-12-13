@@ -605,9 +605,7 @@ function paintFlood(dir){
  const box=$('#sc');if(!box)return;statusDay=flToday();
  const M=flMap(),first=new Date(flY,flM,1),days=new Date(flY,flM+1,0).getDate(),today=flToday();
  const wrap=el('div','fl');
- const FS=fsMap(),sb=el('div','fs');
- for(const [q,lab] of FSN){const v=FS[q+'|'+flSel]||0,c=el('div','fq'+(q==='alone'?' wide':''));const mn=rb('minus','fb','-'),pl=rb('plus','fb','+');mn.onclick=()=>setFs(q,flSel,v-1);pl.onclick=()=>setFs(q,flSel,Math.min(10,v+1));c.append(el('small',null,lab),el('b',null,v?String(v):'–'),(()=>{const r=el('div','fz');r.append(mn,pl);return r})());sb.append(c)}
- wrap.append(sb);
+ wrap.append(el('p','fw2',FSN.map(x=>x[1]).join('  ·  ')));
  const hd=el('div','fh'),pv=rb('minus','fa','Previous month'),nx=rb('plus','fa','Next month');
  pv.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>';nx.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>';
  pv.onclick=()=>flMove(-1,'r');nx.onclick=()=>flMove(1,'l');
