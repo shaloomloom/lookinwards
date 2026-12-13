@@ -311,7 +311,7 @@ let whenT=Date.now(),whenDirty=false,wsv=null;
 function drawWhen(){
  const ms=Date.now()-whenT;
  if(!wsv){wsv=ringSVG(0,true);$('#wr').append(wsv);ringDrag($('#wr'),()=>pOf(Date.now()-whenT),p=>{whenT=Date.now()-msOf(p);whenDirty=true;$('#d').value=dayValue(whenT);drawWhen()},()=>{})}
- wsv.set(ms<0?0:pOf(ms));$('#wl').textContent=ms<0?new Date(whenT).toLocaleDateString():agoText(ms);
+ wsv.set(ms<0?0:pOf(ms),true);$('#wl').textContent=ms<0?new Date(whenT).toLocaleDateString():elapsedText(ms);
 }
 $('#wl').onclick=()=>{$('#d').hidden=!$('#d').hidden};
 $('#d').onchange=()=>{const dv=$('#d').value;if(!dv)return;const [dd,tt]=dv.split('T'),[Y,M,Dd]=dd.split('-').map(Number),[hh,mi]=(tt||'12:00').split(':').map(Number);whenT=new Date(Y,M-1,Dd,hh,mi).getTime();whenDirty=true;drawWhen()};
@@ -380,18 +380,30 @@ const UNITS=[DD,7*DD,30.44*DD,365.25*DD,3652.5*DD,80*365.25*DD],LAPC=['#f5c842',
 function pOf(ms){if(ms<=0)return 0;for(let i=0;i<LAPS;i++){const a=i?UNITS[i-1]:0;if(ms<=UNITS[i])return i+(ms-a)/(UNITS[i]-a)}return LAPS}
 function msOf(P){if(P<.01)return 0;const i=Math.min(LAPS-1,Math.floor(P)),a=i?UNITS[i-1]:0;return a+(P-i)*(UNITS[i]-a)}
 const agoText=ms=>ms<6e4?'Now':gapText(ms);
+function elapsedText(ms){
+ if(ms<6e4)return 'Just now';
+ const mi=Math.floor(ms/6e4),h=Math.floor(ms/36e5),d=ms/DD;
+ const u=(n,w)=>n+' '+w+(n===1?'':'s');
+ if(d<1){const hh=h,mm=mi-h*60;return hh?u(hh,'hour')+(mm?', '+u(mm,'minute'):''):u(mm,'minute')}
+ if(d<30.44){const dd=Math.floor(d),hh=Math.floor((d-dd)*24);return u(dd,'day')+(hh?', '+u(hh,'hour'):'')}
+ if(d<365.25){const mo=Math.floor(d/30.44),dd=Math.floor(d-mo*30.44);return u(mo,'month')+(dd?', '+u(dd,'day'):'')}
+ const y=Math.floor(d/365.25),mo=Math.floor((d-y*365.25)/30.44);return u(y,'year')+(mo?', '+u(mo,'month'):'');
+}
+// one ring; its colour says which lap (day, week, month, year, decade, 80 years) the time has reached
 function ringSVG(P,knob){
  const sv=document.createElementNS(NS,'svg');sv.setAttribute('viewBox','0 0 100 100');sv.setAttribute('class','rings');
- const mkp=(d,cls,col)=>{const r=Math.max(2,11-(d-2.2)),x1=100-d,y1=100-d,pd='M50,'+d+' H'+(x1-r)+' A'+r+','+r+' 0 0 1 '+x1+','+(d+r)+' V'+(y1-r)+' A'+r+','+r+' 0 0 1 '+(x1-r)+','+y1+' H'+(d+r)+' A'+r+','+r+' 0 0 1 '+d+','+(y1-r)+' V'+(d+r)+' A'+r+','+r+' 0 0 1 '+(d+r)+','+d+' Z';
-  const q=document.createElementNS(NS,'path');q.setAttribute('d',pd);q.setAttribute('pathLength','100');q.setAttribute('class',cls);if(col)q.setAttribute('stroke',col);sv.append(q);return q};
- const gap=3.3,tr=mkp(2.2,'tr'),laps=LAPC.map((c,i)=>mkp(2.2+i*gap,'fl',c));
- let kn=null;if(knob){kn=document.createElementNS(NS,'circle');kn.setAttribute('r','4');kn.setAttribute('class','kn');sv.append(kn)}
- sv.set=P=>{
-  const cur=Math.min(LAPS-1,Math.floor(P));
-  laps.forEach((q,i)=>{const f=Math.max(0,Math.min(1,P-i));q.setAttribute('stroke-dasharray',(f*100).toFixed(2)+' 300');q.style.display=f>0?'':'none'});
-  if(kn){const q=laps[cur],L=q.getTotalLength?q.getTotalLength():0;if(L){const pt=q.getPointAtLength(Math.min(.999,P-cur)*L);kn.setAttribute('cx',pt.x);kn.setAttribute('cy',pt.y)}}
+ const pathFor=d=>{const r=Math.max(2,12-d/2),x1=100-d,y1=100-d;return 'M50,'+d+' H'+(x1-r)+' A'+r+','+r+' 0 0 1 '+x1+','+(d+r)+' V'+(y1-r)+' A'+r+','+r+' 0 0 1 '+(x1-r)+','+y1+' H'+(d+r)+' A'+r+','+r+' 0 0 1 '+d+','+(y1-r)+' V'+(d+r)+' A'+r+','+r+' 0 0 1 '+(d+r)+','+d+' Z'};
+ const mk=cls=>{const q=document.createElementNS(NS,'path');q.setAttribute('d',pathFor(4.4));q.setAttribute('pathLength','100');q.setAttribute('class',cls);sv.append(q);return q};
+ const tr=mk('tr'),fl=mk('fl');
+ let kn=null;if(knob){kn=document.createElementNS(NS,'circle');kn.setAttribute('class','kn');sv.append(kn)}
+ sv.inset=d=>{tr.setAttribute('d',pathFor(d));fl.setAttribute('d',pathFor(d))};
+ sv.set=(P,arc)=>{
+  const cur=Math.min(LAPS-1,Math.floor(P)),f=Math.max(0,Math.min(1,P-cur));
+  fl.setAttribute('stroke',LAPC[cur]);tr.style.display=arc?'':'none';
+  fl.setAttribute('stroke-dasharray',(arc?f*100:100).toFixed(2)+' 300');
+  if(kn){kn.style.display=arc?'':'none';const L=fl.getTotalLength?fl.getTotalLength():0;if(L){const pt=fl.getPointAtLength(Math.min(.999,f)*L);kn.setAttribute('cx',pt.x);kn.setAttribute('cy',pt.y)}}
  };
- sv.set(P);return sv;
+ sv.set(P,!!knob);return sv;
 }
 // turn dragging around a box into a change of p (relative, so it can be done slowly)
 function ringDrag(node,getP,onMove,onEnd,ref){
@@ -405,16 +417,61 @@ function ringDrag(node,getP,onMove,onEnd,ref){
  node.addEventListener('touchend',e=>{e.preventDefault();end()},{passive:false});node.addEventListener('touchcancel',end);
  node.addEventListener('mousedown',e=>{e.preventDefault();e.stopPropagation();start(e.clientX,e.clientY);const mv=ev=>move(ev.clientX,ev.clientY),up=()=>{removeEventListener('mousemove',mv);removeEventListener('mouseup',up);end()};addEventListener('mousemove',mv);addEventListener('mouseup',up)});
 }
-let ringBusy=false;
+let ringBusy=false,twist=null; // twist: {id,P,t,sv,pill} while a tile's ring is being turned
+function deleteEntry(e){commit(()=>{for(const r of items){if(r.gone)continue;const v=info(r);if(r.id===e.id||(v&&v.k==='i'&&v.c===e.id))put(r.id,{k:'x'},r.at,1)}})}
+function endTwist(save){
+ if(!twist)return;const w=twist;twist=null;ringBusy=false;
+ w.tile.classList.remove('twist');w.sv.inset(2.8);w.sv.set(w.P0,false);w.pill.hidden=true;
+ if(save&&Math.abs(w.P-w.P0)>1e-4){const t2=Date.now()-msOf(w.P),e=w.e;commit(()=>put(e.id,{k:'n',t:t2,x:e.x||'',pc:e.pc||'',pv:e.pv||0,ic:e.ic||0,c:e.c},e.at))}
+ else drawSince();
+}
+function menuAway(){document.querySelectorAll('.tile .dm').forEach(n=>n.remove())}
+addEventListener('pointerdown',ev=>{
+ if(twist&&!twist.tile.contains(ev.target))endTwist(true);
+ if(!ev.target.closest||!ev.target.closest('.dm'))menuAway();
+},true);
 function attachRing(t,e){
- const sv=ringSVG(pOf(Date.now()-e.t));sv.setAttribute('aria-label',gapText(Date.now()-e.t));t.append(sv);
- const bub=el('span','bub');bub.hidden=true;t.append(bub);
- const edge=el('span','edge');
- for(const c of ['n','s','w','e']){const i=el('i',c);ringDrag(i,()=>pOf(Date.now()-e.t),p=>{ringBusy=true;sv.set(p);bub.hidden=false;bub.textContent=agoText(msOf(p))},p=>{
-  bub.hidden=true;const t2=Date.now()-msOf(p);
-  commit(()=>put(e.id,{k:'n',t:t2,x:e.x||'',pc:e.pc||'',pv:e.pv||0,ic:e.ic||0,c:e.c},e.at));ringBusy=false;
- },t);edge.append(i)}
- t.append(edge);
+ const P0=pOf(Date.now()-e.t);
+ const sv=ringSVG(P0,false);sv.inset(2.8);t.append(sv);
+ const pill=el('button','bub');pill.type='button';pill.hidden=true;t.append(pill);
+ pill.onpointerdown=ev=>ev.stopPropagation();
+ pill.onclick=ev=>{ev.stopPropagation();openPop(e.id)};
+ let x0=0,y0=0,t0=0,moved=false,long=false,lpT=0,lastTap=0,tapT=0,down=false,aPrev=0,Pw=P0;
+ const showPill=ms=>{pill.textContent=elapsedText(ms);pill.hidden=false};
+ const hidePillLater=()=>{clearTimeout(pill._t);pill._t=setTimeout(()=>{if(!(twist&&twist.tile===t))pill.hidden=true},3500)};
+ const center=()=>{const r=t.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]};
+ const enter=()=>{
+  if(twist&&twist.tile!==t)endTwist(true);
+  twist={id:e.id,tile:t,e,sv,pill,P:P0,P0};ringBusy=true;t.classList.add('twist');sv.inset(4.8);sv.set(P0,true);showPill(Date.now()-e.t);
+ };
+ t.addEventListener('contextmenu',ev=>ev.preventDefault());
+ t.addEventListener('pointerdown',ev=>{
+  if(ev.target.closest&&ev.target.closest('.dm'))return;
+  down=true;moved=false;long=false;x0=ev.clientX;y0=ev.clientY;t0=Date.now();
+  if(twist&&twist.tile===t){const [cx,cy]=center();aPrev=Math.atan2(ev.clientY-cy,ev.clientX-cx);Pw=twist.P;try{t.setPointerCapture(ev.pointerId)}catch{};return}
+  clearTimeout(lpT);lpT=setTimeout(()=>{if(down&&!moved){long=true;menuAway();
+   const m=el('button','dm');m.type='button';m.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/></svg>Delete';
+   m.onpointerdown=ev2=>ev2.stopPropagation();m.onclick=ev2=>{ev2.stopPropagation();deleteEntry(e)};t.append(m)}},520);
+ });
+ t.addEventListener('pointermove',ev=>{
+  if(!down)return;
+  if(Math.hypot(ev.clientX-x0,ev.clientY-y0)>9){moved=true;clearTimeout(lpT)}
+  if(twist&&twist.tile===t&&moved){
+   const [cx,cy]=center(),a=Math.atan2(ev.clientY-cy,ev.clientX-cx);let d=a-aPrev;if(d>Math.PI)d-=2*Math.PI;if(d<-Math.PI)d+=2*Math.PI;aPrev=a;
+   Pw=Math.max(0,Math.min(LAPS,Pw+d/(2*Math.PI)));twist.P=Pw;sv.set(Pw,true);showPill(msOf(Pw));
+  }
+ });
+ const up=()=>{
+  if(!down)return;down=false;clearTimeout(lpT);
+  if(long)return;
+  if(twist&&twist.tile===t){if(!moved&&Date.now()-t0<400)endTwist(true);return}
+  if(moved)return;
+  const n=Date.now();
+  if(n-lastTap<330){clearTimeout(tapT);lastTap=0;enter();return}
+  lastTap=n;clearTimeout(tapT);tapT=setTimeout(()=>{showPill(Date.now()-e.t);hidePillLater()},320);
+ };
+ t.addEventListener('pointerup',up);t.addEventListener('pointercancel',()=>{down=false;clearTimeout(lpT)});
+ if(twist&&twist.id===e.id){twist.tile=t;twist.sv=sv;twist.pill=pill;twist.e=e;t.classList.add('twist');sv.inset(4.8);sv.set(twist.P,true);showPill(msOf(twist.P))}
 }
 function drawSince(){
  const now=Date.now(),box=$('#since'),y=box.scrollTop;
@@ -424,9 +481,9 @@ function drawSince(){
  for(const e of mine){
   const t=el('button','tile'+(e.img?' ph':''));t.type='button';t.style.setProperty('--c',COLORS[e.c-1]);
   if(e.img){const i=document.createElement('img');i.alt='';i.draggable=false;i.src=e.img;t.append(i);t.append(el('span','cd'))}
-  else if(e.x)t.append(el('span','tt',e.x));
+  else if(e.x){const tt=el('span','tt',e.x);tt.style.fontSize=(e.x.length<=18?15:e.x.length<=40?13:e.x.length<=80?11.5:10.5)+'px';t.append(tt)}
   attachRing(t,e);
-  t.onclick=()=>openPop(e.id);g.append(t);
+  g.append(t);
  }
  box.replaceChildren(g);box.scrollTop=y;
 }
