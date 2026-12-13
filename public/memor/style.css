@@ -313,3 +313,6 @@ body.stm #now,body.stm #zoom,body.stm #hint,body.stm #chipf,body.stm #since,body
 #pvw footer button{padding:10px 16px;border-radius:999px;background:var(--btn);color:var(--ink);font-size:14px}
 #pvw footer #pvx{color:#d9534f}#pvw footer #pvx.armed{background:#d9534f;color:#fff}
 #st{padding-top:calc(48px + env(safe-area-inset-top))}
+
+.pg{grid-template-rows:72px;grid-auto-columns:72px}
+.pa,.pt{width:72px;height:72px;border-radius:12px}

@@ -516,35 +516,36 @@ function session(user){
 // ---- status now: photos in a small sideways grid, text notes below
 document.body.classList.add('stm');
 const SPH=7; // color value that marks a status photo
-let shEdit=null,pvId=null;
-function noteRows(){const o=[];for(const r of items){if(r.gone)continue;const v=info(r);if(v&&v.k==='b'&&v.s==='note')o.push({id:r.id,t:v.t,x:v.x||'',at:r.at})}return o.sort((a,b)=>b.t-a.t)}
+let shEdit=null,pvId=null,shKey='emotions';
+const SECS=[['emotions','Emotions'],['animal','Animal'],['sleep','Sleep'],['food','Food'],['water','Water'],['health','Health']];
+const phSec=e=>e.c===SPH?0:e.c-10;
+function noteRows(){const o=[];for(const r of items){if(r.gone)continue;const v=info(r);if(v&&v.k==='b'&&(v.s==='note'||SECS.some(s=>s[0]===v.s)))o.push({id:r.id,s:v.s==='note'?'emotions':v.s,t:v.t,x:v.x||'',at:r.at})}return o.sort((a,b)=>b.t-a.t)}
 function drawStatus(){
  const box=$('#sc');if(!box)return;
- const ys=box.scrollTop,ph=read().filter(e=>e.c===SPH),notes=noteRows();
- // photos
- const pc=el('section','cd'),hd=el('div','ch');hd.append(el('h2',null,'Photos'));
- pc.append(hd);
- const gr=el('div','pg'),add=el('label','pa');add.setAttribute('aria-label','Add photo');
- add.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l1.500-2h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.200"/></svg>';
- const f=el('input');f.type='file';f.accept='image/*';f.onchange=async()=>{
-  const file=f.files[0];if(!file)return;
-  try{const s=await squareJpeg(file);f.value='';addPhoto(s)}catch{note('Could not read that photo.')}
- };add.append(f);gr.append(add);
- for(const e of ph){const b=el('button','pt');b.type='button';const im=el('img');im.alt='';im.src=e.img||'';b.append(im);b.onclick=()=>openPhoto(e);gr.append(b)}
- pc.append(gr);
- // text
- const tc=el('section','cd'),th=el('div','ch'),ta=el('button','ca');ta.type='button';ta.setAttribute('aria-label','Add text');
- ta.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';ta.onclick=()=>openSheet(null);
- th.append(el('h2',null,'Text'),el('span','cs'),ta);tc.append(th);
- const nl=el('div','nl');
- for(const n of notes){const b=el('button','nt');b.type='button';b.append(el('p',null,n.x),el('small',null,new Date(n.t).toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'})));b.onclick=()=>openSheet(n);nl.append(b)}
- if(!notes.length)tc.classList.add('empty');
- tc.append(nl);
- box.replaceChildren(pc,tc);box.scrollTop=ys;
+ const ys=box.scrollTop,allPh=read().filter(e=>e.c===SPH||(e.c>=10&&e.c<10+SECS.length)),allN=noteRows();
+ const cards=SECS.map(([key,name],si)=>{
+  const ph=allPh.filter(e=>phSec(e)===si),notes=allN.filter(n=>n.s===key);
+  const card=el('section','cd'),hd=el('div','ch'),ta=el('button','ca');ta.type='button';ta.setAttribute('aria-label','Add text to '+name);
+  ta.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h9"/></svg>';ta.onclick=()=>openSheet(null,key);
+  hd.append(el('h2',null,name),el('span','cs'),ta);card.append(hd);
+  const gr=el('div','pg'),add=el('label','pa');add.setAttribute('aria-label','Add photo to '+name);
+  add.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l1.500-2h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.200"/></svg>';
+  const f=el('input');f.type='file';f.accept='image/*';f.onchange=async()=>{
+   const file=f.files[0];if(!file)return;
+   try{const s=await squareJpeg(file);f.value='';addPhoto(s,si)}catch{note('Could not read that photo.')}
+  };add.append(f);gr.append(add);
+  for(const e of ph){const b=el('button','pt');b.type='button';const im=el('img');im.alt='';im.src=e.img||'';b.append(im);b.onclick=()=>openPhoto(e);gr.append(b)}
+  card.append(gr);
+  if(notes.length){const nl=el('div','nl');
+   for(const n of notes){const b=el('button','nt');b.type='button';b.append(el('p',null,n.x),el('small',null,new Date(n.t).toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'})));b.onclick=()=>openSheet(n,key);nl.append(b)}
+   card.append(nl)}
+  return card;
+ });
+ box.replaceChildren(...cards);box.scrollTop=ys;
 }
-function addPhoto(src){
+function addPhoto(src,si){
  const id=crypto.randomUUID(),p=src.split(',')[1],n=Math.ceil(p.length/CH),now=Date.now();
- const ok=commit(()=>{for(let i=0;i<n;i++)put(hid(id+'|1|'+i),{k:'i',c:id,v:1,i,p:p.slice(i*CH,(i+1)*CH)},now);put(id,{k:'n',t:now,x:'',pc:id,pv:1,ic:n,c:SPH},now)});
+ const ok=commit(()=>{for(let i=0;i<n;i++)put(hid(id+'|1|'+i),{k:'i',c:id,v:1,i,p:p.slice(i*CH,(i+1)*CH)},now);put(id,{k:'n',t:now,x:'',pc:id,pv:1,ic:n,c:10+si},now)});
  if(!ok)note(storeFull?'Not enough space on this device. Remove an old photo and try again.':'Could not save. Try again.');
 }
 function openPhoto(e){
@@ -556,8 +557,8 @@ $('#pvx').onclick=()=>{
  const b=$('#pvx');if(!b.classList.contains('armed')){b.classList.add('armed');setTimeout(()=>b.classList.remove('armed'),2500);return}
  const e={id:pvId};closeSheet();deleteEntry(e);
 };
-function openSheet(n){
- shEdit=n;$('#shn').value=n?n.x:'';$('#shx').hidden=!n;$('#sv').hidden=false;$('#sh').hidden=false;
+function openSheet(n,key){
+ shEdit=n;shKey=key;$('#sht').textContent=(SECS.find(s=>s[0]===key)||[0,'Text'])[1];$('#shn').value=n?n.x:'';$('#shx').hidden=!n;$('#sv').hidden=false;$('#sh').hidden=false;
  setTimeout(()=>{try{$('#shn').focus({preventScroll:true})}catch{}},30);
 }
 $('#sv').onclick=closeSheet;$('#shc').onclick=closeSheet;
@@ -565,7 +566,7 @@ $('#shx').onclick=()=>{const r=shEdit;if(!r)return;closeSheet();commit(()=>{put(
 $('#sh').onsubmit=e=>{
  e.preventDefault();const x=$('#shn').value.trim().slice(0,300);if(!x)return;
  const r=shEdit;closeSheet();
- commit(()=>{if(r)put(r.id,{k:'b',s:'note',t:r.t,v:0,x},r.at);else put(crypto.randomUUID(),{k:'b',s:'note',t:Date.now(),v:0,x})});
+ commit(()=>{if(r)put(r.id,{k:'b',s:shKey,t:r.t,v:0,x},r.at);else put(crypto.randomUUID(),{k:'b',s:shKey,t:Date.now(),v:0,x})});
 };
 // show what is on this device right away; sign-in confirms it a moment later
 try{const last=localStorage.getItem('lookinwards-memor-last');if(last){owner=last;items=JSON.parse(localStorage.getItem(key()))||[];lv=LEVELS-1;all=read();list=all}}catch{owner=null;items=[];all=[];list=[]}
