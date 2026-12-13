@@ -528,7 +528,7 @@ const ANCHOR=hid('anchor');
 function anchor(){const r=items.find(r=>r.id===ANCHOR&&!r.gone),v=r&&info(r);return v&&v.k==='b'&&v.s==='anchor'?v:null}
 const dayNow=()=>{const a=anchor();return a?a.d+(todayDay()-a.on):null};
 function setAnchor(n){commit(()=>{const row=items.find(r=>r.id===ANCHOR);put(ANCHOR,{k:'b',s:'anchor',d:n,on:todayDay(),t:Date.now()},row?.at)})}
-let stEdit=null,stDraft=null,statusDay='';
+let stEdit=null,stDraft=null,statusDay='',nbUntil=0,nbT=0;
 const ICON={cam:'<path d="M4 8h3l1.500-2h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.200"/>',ok:'<path d="m5.500 12.500 4.200 4.200L19 7.500"/>',bin:'<path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/>',plus:'<path d="M12 5v14M5 12h14"/>',minus:'<path d="M6 12h12"/>'};
 const svgI=n=>{const s=document.createElementNS(NS,'svg');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('aria-hidden','true');s.innerHTML=ICON[n];return s};
 // press and hold: one step at once, then it repeats and speeds up the longer it is held
@@ -599,6 +599,15 @@ function paintStatus(){
  const bump=m=>{v=clampDay(v+m);num.textContent=fmt(v)};
  holdBtn(mn,m=>bump(-m),()=>setAnchor0(v));holdBtn(pl,m=>bump(m),()=>setAnchor0(v));
  top.append(mn,num,pl);
+ // plus and minus stay hidden; double tap or long press on the number shows them for a few seconds
+ let lp=0,lastUp=0;
+ const showBtns=()=>{nbUntil=Date.now()+4500;top.classList.add('edit');clearTimeout(nbT);nbT=setTimeout(()=>document.querySelector('.nb')?.classList.remove('edit'),4500)};
+ if(Date.now()<nbUntil)top.classList.add('edit');
+ for(const b of [mn,pl]){b.addEventListener('pointerdown',()=>clearTimeout(nbT));b.addEventListener('pointerup',showBtns)}
+ num.addEventListener('pointerdown',()=>{clearTimeout(lp);lp=setTimeout(()=>{lp=0;showBtns()},500)});
+ num.addEventListener('pointerup',()=>{if(lp){clearTimeout(lp);lp=0;const n=Date.now();if(n-lastUp<400){lastUp=0;showBtns()}else lastUp=n}});
+ num.addEventListener('pointercancel',()=>{clearTimeout(lp);lp=0});
+ num.addEventListener('contextmenu',ev=>ev.preventDefault());
  const g=el('div','tg');
  if(stEdit==='new')g.append(editTile(null));
  for(const e of tileRows()){
