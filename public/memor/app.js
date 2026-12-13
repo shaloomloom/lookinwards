@@ -1,7 +1,7 @@
 import {watchAccount} from '/shared.js';
 const $=s=>document.querySelector(s);
 const section=new URLSearchParams(location.search).get('input')||'';
-let owner=null,account=null,items=[],busy=false,editing=null,draft=null,armT=0,colorSel=0,tab='tl',all=[];
+let owner=null,account=null,items=[],busy=false,editing=null,draft=null,armT=0,colorSel=0,tab='sn',all=[];
 const sel=new Set();
 const COLORS=['#d9534f','#e8963a','#dcb83c','#5f9f6e','#4f8fd0','#9b6fc4'];
 const scroller=$('#scroll'),canvas=$('#canvas'),layer=$('#layer'),CH=400,SIDE=240,D=864e5;
@@ -426,3 +426,4 @@ function session(user){
 }
 list=[];build();toNow(false);paint();watchAccount(session);
 addEventListener('focus',()=>{sync()});addEventListener('online',sync);
+setTab('sn');
