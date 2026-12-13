@@ -520,60 +520,64 @@ let shEdit=null,pvId=null,shKey='emotions';
 const SECS=[['emotions','Emotions'],['animal','Animal'],['sleep','Sleep'],['food','Food'],['water','Water'],['health','Health']];
 const phSec=e=>e.c===SPH?0:e.c-10;
 function noteRows(){const o=[];for(const r of items){if(r.gone)continue;const v=info(r);if(v&&v.k==='b'&&(v.s==='note'||SECS.some(s=>s[0]===v.s)))o.push({id:r.id,s:v.s==='note'?'emotions':v.s,t:v.t,x:v.x||'',at:r.at})}return o.sort((a,b)=>b.t-a.t)}
-const QS=[['woke','Time woke up today','time'],['slept','Time fell asleep yesterday','time'],['sugar','Sugar yesterday','yn'],['water3','More than 3 liters yesterday','yn']];
-const todayKey=()=>{const d=new Date();return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};
-function answers(){const m={},dk=todayKey();for(const r of items){if(r.gone)continue;const v=info(r);if(v&&v.k==='b'&&v.s==='q'&&v.d===dk)m[v.q]={id:r.id,v:v.v}}return m}
-function setAnswer(q,v){
- const dk=todayKey(),id=hid('q|'+q+'|'+dk),row=items.find(r=>r.id===id);
- commit(()=>{if(v===''||v==null){if(row&&!row.gone)put(id,{k:'x'},row.at,1)}else put(id,{k:'b',s:'q',q,d:dk,v,t:Date.now()},row?.at)});
-}
-const mins=s=>{const [h,m]=s.split(':').map(Number);return h*60+m};
+const YEARS=80,DAYS80=Math.round(YEARS*365.25);
+const dnum=(y,m,d)=>Math.round(Date.UTC(y,m-1,d)/D);
+const DOB_ID=hid('dob');
+function dobVal(){const r=items.find(r=>r.id===DOB_ID&&!r.gone),v=r&&info(r);return v&&v.k==='b'&&v.s==='dob'?v.v:''}
+const parseDate=s=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||'');return m?[+m[1],+m[2],+m[3]]:null};
+const dobDay=()=>{const p=parseDate(dobVal());return p?dnum(...p):null};
+const todayDay=()=>{const d=new Date();return dnum(d.getFullYear(),d.getMonth()+1,d.getDate())};
+const dayDate=n=>new Date((dobDay()+n)*D).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
+const fmt=n=>n.toLocaleString('en-US');
+function evRows(){const o=[];for(const r of items){if(r.gone)continue;const v=info(r);if(v&&v.k==='b'&&v.s==='ev')o.push({id:r.id,n:+v.n||0,x:v.x||'',at:r.at})}return o.sort((a,b)=>a.n-b.n)}
 let statusDay='';
 function drawStatus(){
  const box=$('#sc');if(!box)return;
- if(box.contains(document.activeElement)&&statusDay===todayKey())return;
- statusDay=todayKey();const ys=box.scrollTop,A=answers();
- const out=[];
- if(A.woke&&A.slept){let d=mins(A.woke.v)-mins(A.slept.v);if(d<=0)d+=1440;const c=el('section','cd sm');c.append(el('small',null,'Slept'),el('b',null,Math.floor(d/60)+' h '+pad(d%60)+' m'));out.push(c)}
- for(const [q,label,type] of QS){
-  const c=el('section','cd qc'),a=A[q];c.append(el('h2',null,label));
-  if(type==='time'){
-   const i=el('input');i.type='time';i.value=a?a.v:'';i.setAttribute('aria-label',label);
-   i.onchange=()=>setAnswer(q,i.value);c.append(i);
-  }else{
-   const g=el('div','yn');
-   for(const [k,t] of [['y','Yes'],['n','No']]){const b=el('button',a&&a.v===k?'on':'',t);b.type='button';b.onclick=()=>setAnswer(q,a&&a.v===k?'':k);g.append(b)}
-   c.append(g);
-  }
-  out.push(c);
+ if(box.contains(document.activeElement)&&statusDay===String(todayDay()))return;
+ statusDay=String(todayDay());const ys=box.scrollTop,out=[],b0=dobDay();
+ if(b0==null){
+  const c=el('section','cd sm');c.append(el('small',null,'Date of birth'));
+  const i=el('input');i.type='date';i.setAttribute('aria-label','Date of birth');i.max=new Date().toISOString().slice(0,10);
+  const s=el('button','bsave','Start');s.type='button';s.onclick=()=>{if(parseDate(i.value))setDob(i.value)};
+  c.append(i,s);box.replaceChildren(c);return;
+ }
+ const now=todayDay()-b0,c=el('section','cd sm');
+ c.append(el('b',null,fmt(now)),el('small',null,'days since I was born'));
+ const bar=el('div','pgb'),fill=el('i');fill.style.width=Math.min(100,now/DAYS80*100)+'%';bar.append(fill);
+ c.append(bar,el('small',null,'80 years - '+fmt(DAYS80)+' days'));
+ const ch=el('button','dobb','Birth date');ch.type='button';ch.onclick=()=>openSheet('dob');c.append(ch);out.push(c);
+ const hd=el('div','eh');hd.append(el('h2',null,'Events'));
+ const ad=el('button','ca');ad.type='button';ad.setAttribute('aria-label','Add event');ad.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';ad.onclick=()=>openSheet('ev');hd.append(ad);out.push(hd);
+ for(const e of evRows()){
+  const b=el('button','ev'+(e.n>now?' fut':''));b.type='button';
+  const l=el('div','en');l.append(el('b',null,fmt(e.n)),el('small',null,'day'));
+  const r=el('div','et');r.append(el('p',null,e.x||'·'),el('small',null,dayDate(e.n)));b.append(l,r);b.onclick=()=>openSheet('ev',e);out.push(b);
  }
  box.replaceChildren(...out);box.scrollTop=ys;
 }
-setInterval(()=>{if(statusDay&&statusDay!==todayKey())drawStatus()},30000);
-function addPhoto(src,si){
- const id=crypto.randomUUID(),p=src.split(',')[1],n=Math.ceil(p.length/CH),now=Date.now();
- const ok=commit(()=>{for(let i=0;i<n;i++)put(hid(id+'|1|'+i),{k:'i',c:id,v:1,i,p:p.slice(i*CH,(i+1)*CH)},now);put(id,{k:'n',t:now,x:'',pc:id,pv:1,ic:n,c:10+si},now)});
- if(!ok)note(storeFull?'Not enough space on this device. Remove an old photo and try again.':'Could not save. Try again.');
+function setDob(v){statusDay='';document.activeElement?.blur?.();commit(()=>{const row=items.find(r=>r.id===DOB_ID);put(DOB_ID,{k:'b',s:'dob',v,t:Date.now()},row?.at)})}
+setInterval(()=>{if(statusDay&&statusDay!==String(todayDay()))drawStatus()},30000);
+let shMode='ev';
+function openSheet(mode,e){
+ shMode=mode;shEdit=e||null;const ev=mode==='ev';
+ $('#sht').textContent=ev?'Event':'Date of birth';
+ $('#shk').hidden=$('#shn').hidden=$('#shh').hidden=!ev;$('#shdob').hidden=ev;
+ if(ev){const b0=dobDay();$('#shk').value=e?e.n:todayDay()-b0;$('#shn').value=e?e.x:'';hint()}else $('#shdob').value=dobVal();
+ $('#shx').hidden=!e;$('#sv').hidden=false;$('#sh').hidden=false;
+ setTimeout(()=>{try{(ev?$('#shn'):$('#shdob')).focus({preventScroll:true})}catch{}},30);
 }
-function openPhoto(e){
- pvId=e.id;$('#pvi').src=e.img;$('#pvx').classList.remove('armed');$('#sv').hidden=false;$('#pvw').hidden=false;
-}
-function closeSheet(){$('#sv').hidden=true;$('#sh').hidden=true;$('#pvw').hidden=true;shEdit=null;pvId=null}
-$('#pvc').onclick=closeSheet;
-$('#pvx').onclick=()=>{
- const b=$('#pvx');if(!b.classList.contains('armed')){b.classList.add('armed');setTimeout(()=>b.classList.remove('armed'),2500);return}
- const e={id:pvId};closeSheet();deleteEntry(e);
-};
-function openSheet(n,key){
- shEdit=n;shKey=key;$('#sht').textContent=(SECS.find(s=>s[0]===key)||[0,'Text'])[1];$('#shn').value=n?n.x:'';$('#shx').hidden=!n;$('#sv').hidden=false;$('#sh').hidden=false;
- setTimeout(()=>{try{$('#shn').focus({preventScroll:true})}catch{}},30);
-}
+function hint(){const n=parseInt($('#shk').value,10);$('#shh').textContent=isFinite(n)&&n>=0&&n<=60000?dayDate(n):''}
+$('#shk').oninput=hint;
+function closeSheet(){$('#sv').hidden=true;$('#sh').hidden=true;shEdit=null}
 $('#sv').onclick=closeSheet;$('#shc').onclick=closeSheet;
 $('#shx').onclick=()=>{const r=shEdit;if(!r)return;closeSheet();commit(()=>{put(r.id,{k:'x'},r.at,1)})};
-$('#sh').onsubmit=e=>{
- e.preventDefault();const x=$('#shn').value.trim().slice(0,300);if(!x)return;
+$('#sh').onsubmit=ev=>{
+ ev.preventDefault();
+ if(shMode==='dob'){const v=$('#shdob').value;if(!parseDate(v))return;closeSheet();setDob(v);return}
+ const n=parseInt($('#shk').value,10),x=$('#shn').value.trim().slice(0,200);
+ if(!(n>=0&&n<=60000)||!x)return;
  const r=shEdit;closeSheet();
- commit(()=>{if(r)put(r.id,{k:'b',s:shKey,t:r.t,v:0,x},r.at);else put(crypto.randomUUID(),{k:'b',s:shKey,t:Date.now(),v:0,x})});
+ commit(()=>{if(r)put(r.id,{k:'b',s:'ev',n,x,t:Date.now()},r.at);else put(crypto.randomUUID(),{k:'b',s:'ev',n,x,t:Date.now()})});
 };
 // show what is on this device right away; sign-in confirms it a moment later
 try{const last=localStorage.getItem('lookinwards-memor-last');if(last){owner=last;items=JSON.parse(localStorage.getItem(key()))||[];lv=LEVELS-1;all=read();list=all}}catch{owner=null;items=[];all=[];list=[]}
