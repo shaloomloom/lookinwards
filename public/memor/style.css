@@ -316,3 +316,15 @@ body.stm #now,body.stm #zoom,body.stm #hint,body.stm #chipf,body.stm #since,body
 
 .pg{grid-template-rows:72px;grid-auto-columns:72px}
 .pa,.pt{width:72px;height:72px;border-radius:12px}
+
+/* questions */
+.qc{display:flex;align-items:center;gap:12px;justify-content:space-between;padding:16px}
+.qc h2{margin:0;font-size:15px;font-weight:600;color:var(--ink);flex:1}
+.qc input[type=time]{font:inherit;font-size:17px;padding:8px 10px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-width:110px;text-align:center}
+.yn{display:flex;gap:6px}
+.yn button{min-width:64px;padding:10px 0;border-radius:999px;background:var(--btn);color:var(--ink);font-size:14px}
+.yn button.on{background:var(--ink);color:var(--bg)}
+.sm{text-align:center;padding:18px}
+.sm small{display:block;font-size:12px;color:var(--mut);letter-spacing:.1em;text-transform:uppercase}
+.sm b{font-size:30px;font-weight:600;color:var(--ink)}
+.yn{gap:8px;flex:0 0 auto}.yn button{flex:0 0 64px;width:64px;min-width:0}

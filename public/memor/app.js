@@ -520,29 +520,36 @@ let shEdit=null,pvId=null,shKey='emotions';
 const SECS=[['emotions','Emotions'],['animal','Animal'],['sleep','Sleep'],['food','Food'],['water','Water'],['health','Health']];
 const phSec=e=>e.c===SPH?0:e.c-10;
 function noteRows(){const o=[];for(const r of items){if(r.gone)continue;const v=info(r);if(v&&v.k==='b'&&(v.s==='note'||SECS.some(s=>s[0]===v.s)))o.push({id:r.id,s:v.s==='note'?'emotions':v.s,t:v.t,x:v.x||'',at:r.at})}return o.sort((a,b)=>b.t-a.t)}
+const QS=[['woke','Time woke up today','time'],['slept','Time fell asleep yesterday','time'],['sugar','Sugar yesterday','yn'],['water3','More than 3 liters yesterday','yn']];
+const todayKey=()=>{const d=new Date();return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};
+function answers(){const m={},dk=todayKey();for(const r of items){if(r.gone)continue;const v=info(r);if(v&&v.k==='b'&&v.s==='q'&&v.d===dk)m[v.q]={id:r.id,v:v.v}}return m}
+function setAnswer(q,v){
+ const dk=todayKey(),id=hid('q|'+q+'|'+dk),row=items.find(r=>r.id===id);
+ commit(()=>{if(v===''||v==null){if(row&&!row.gone)put(id,{k:'x'},row.at,1)}else put(id,{k:'b',s:'q',q,d:dk,v,t:Date.now()},row?.at)});
+}
+const mins=s=>{const [h,m]=s.split(':').map(Number);return h*60+m};
+let statusDay='';
 function drawStatus(){
  const box=$('#sc');if(!box)return;
- const ys=box.scrollTop,allPh=read().filter(e=>e.c===SPH||(e.c>=10&&e.c<10+SECS.length)),allN=noteRows();
- const cards=SECS.map(([key,name],si)=>{
-  const ph=allPh.filter(e=>phSec(e)===si),notes=allN.filter(n=>n.s===key);
-  const card=el('section','cd'),hd=el('div','ch'),ta=el('button','ca');ta.type='button';ta.setAttribute('aria-label','Add text to '+name);
-  ta.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h9"/></svg>';ta.onclick=()=>openSheet(null,key);
-  hd.append(el('h2',null,name),el('span','cs'),ta);card.append(hd);
-  const gr=el('div','pg'),add=el('label','pa');add.setAttribute('aria-label','Add photo to '+name);
-  add.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l1.500-2h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.200"/></svg>';
-  const f=el('input');f.type='file';f.accept='image/*';f.onchange=async()=>{
-   const file=f.files[0];if(!file)return;
-   try{const s=await squareJpeg(file);f.value='';addPhoto(s,si)}catch{note('Could not read that photo.')}
-  };add.append(f);gr.append(add);
-  for(const e of ph){const b=el('button','pt');b.type='button';const im=el('img');im.alt='';im.src=e.img||'';b.append(im);b.onclick=()=>openPhoto(e);gr.append(b)}
-  card.append(gr);
-  if(notes.length){const nl=el('div','nl');
-   for(const n of notes){const b=el('button','nt');b.type='button';b.append(el('p',null,n.x),el('small',null,new Date(n.t).toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'})));b.onclick=()=>openSheet(n,key);nl.append(b)}
-   card.append(nl)}
-  return card;
- });
- box.replaceChildren(...cards);box.scrollTop=ys;
+ if(box.contains(document.activeElement)&&statusDay===todayKey())return;
+ statusDay=todayKey();const ys=box.scrollTop,A=answers();
+ const out=[];
+ if(A.woke&&A.slept){let d=mins(A.woke.v)-mins(A.slept.v);if(d<=0)d+=1440;const c=el('section','cd sm');c.append(el('small',null,'Slept'),el('b',null,Math.floor(d/60)+' h '+pad(d%60)+' m'));out.push(c)}
+ for(const [q,label,type] of QS){
+  const c=el('section','cd qc'),a=A[q];c.append(el('h2',null,label));
+  if(type==='time'){
+   const i=el('input');i.type='time';i.value=a?a.v:'';i.setAttribute('aria-label',label);
+   i.onchange=()=>setAnswer(q,i.value);c.append(i);
+  }else{
+   const g=el('div','yn');
+   for(const [k,t] of [['y','Yes'],['n','No']]){const b=el('button',a&&a.v===k?'on':'',t);b.type='button';b.onclick=()=>setAnswer(q,a&&a.v===k?'':k);g.append(b)}
+   c.append(g);
+  }
+  out.push(c);
+ }
+ box.replaceChildren(...out);box.scrollTop=ys;
 }
+setInterval(()=>{if(statusDay&&statusDay!==todayKey())drawStatus()},30000);
 function addPhoto(src,si){
  const id=crypto.randomUUID(),p=src.split(',')[1],n=Math.ceil(p.length/CH),now=Date.now();
  const ok=commit(()=>{for(let i=0;i<n;i++)put(hid(id+'|1|'+i),{k:'i',c:id,v:1,i,p:p.slice(i*CH,(i+1)*CH)},now);put(id,{k:'n',t:now,x:'',pc:id,pv:1,ic:n,c:10+si},now)});
