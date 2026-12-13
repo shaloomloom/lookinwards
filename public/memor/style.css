@@ -192,3 +192,31 @@ input{font:inherit;color:inherit;font-size:16px}
 .tile .rings path{stroke-width:5.6}
 .tile.twist .rings path{stroke-width:9.6}
 .tile .bub{white-space:nowrap;font-size:12.5px;padding:5px 11px}
+
+/* boundary: decade arc (thick) with a month arc (thin) on the same ring */
+.tile .rings{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.tile .rings path,.rings path{fill:none;stroke-linecap:butt;filter:none}
+.tile .rings .tr{stroke:rgba(0,0,0,.38);stroke-width:5.6}
+.tile .rings .dec{stroke:#a78bfa;stroke-width:5.6}
+.tile .rings .mon{stroke:#ffd84d;stroke-width:2.2}
+.tile .pn{position:absolute;inset:0;background:rgba(0,0,0,.66);display:none;z-index:4;color:#fff;touch-action:manipulation}
+.tile.open .pn{display:block}
+.tile .pn .pt{position:absolute;left:8px;right:8px;top:36%;transform:translateY(-50%);text-align:center;font-size:12.5px;font-weight:600;line-height:1.25}
+.tile .pn button{position:absolute;display:grid;place-items:center;color:#fff;background:rgba(255,255,255,.18);border-radius:50%;touch-action:manipulation}
+.tile .pn svg{width:60%;height:60%;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tile .pn .ped,.tile .pn .pdel{top:9px;width:28px;height:28px}
+.tile .pn .ped{left:9px}.tile .pn .pdel{right:9px;background:#c8443f}
+.tile .pn .pm,.tile .pn .pp{bottom:11px;width:40px;height:40px}
+.tile .pn .pm{left:14px}.tile .pn .pp{right:14px}
+.tile .bub,.tile .dm,.tile .edge{display:none!important}
+#when{display:flex;align-items:center;gap:8px}
+#wr{width:46px;height:46px;flex:none;position:relative;touch-action:auto}
+#wr .rings{width:100%;height:100%}
+#wr .rings .tr{stroke:var(--mut);opacity:.28;stroke-width:6}
+#wr .rings .dec{stroke:#a78bfa;stroke-width:6}
+#wr .rings .mon{stroke:#e5b800;stroke-width:2.4}
+#wl{flex:1;min-width:0;text-align:left;font-size:14px}
+#wm,#wp{flex:none;width:38px;height:38px;border-radius:50%;background:var(--btn);color:var(--ink);display:grid;place-items:center;touch-action:manipulation}
+#wm svg,#wp svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.tile .pn .pt{top:49%;font-size:12px}
+.tile .pn .pm,.tile .pn .pp{bottom:8px;width:36px;height:36px}
