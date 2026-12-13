@@ -528,7 +528,7 @@ const ANCHOR=hid('anchor');
 function anchor(){const r=items.find(r=>r.id===ANCHOR&&!r.gone),v=r&&info(r);return v&&v.k==='b'&&v.s==='anchor'?v:null}
 const dayNow=()=>{const a=anchor();return a?a.d+(todayDay()-a.on):null};
 function setAnchor(n){commit(()=>{const row=items.find(r=>r.id===ANCHOR);put(ANCHOR,{k:'b',s:'anchor',d:n,on:todayDay(),t:Date.now()},row?.at)})}
-let stEdit=null,stDraft=null,statusDay='',nbUntil=0,nbT=0;
+let stSave=null,stEdit=null,stDraft=null,statusDay='',nbUntil=0,nbT=0;
 const ICON={cam:'<path d="M4 8h3l1.500-2h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.200"/>',ok:'<path d="m5.500 12.500 4.200 4.200L19 7.500"/>',bin:'<path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/>',plus:'<path d="M12 5v14M5 12h14"/>',minus:'<path d="M6 12h12"/>'};
 const svgI=n=>{const s=document.createElementNS(NS,'svg');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('aria-hidden','true');s.innerHTML=ICON[n];return s};
 // press and hold: one step at once, then it repeats and speeds up the longer it is held
@@ -580,7 +580,7 @@ function editTile(e){
   const keep=e;stEdit=null;
   if(!saveTile(keep,day,x,stDraft.img)){note(storeFull?'Not enough space on this device. Remove an old photo and try again.':'Could not save. Try again.');stEdit=keep||'new';paintStatus()}
  };
- tb.append(ok);
+ tb.append(ok);stSave=ok.onclick;
  const ds=el('div','dsel'),num=el('span',null,fmt(day));
  const mn=rb('minus','ds','Minus'),pl=rb('plus','ds','Plus');
  holdBtn(mn,m=>{day=clampDay(day-m);num.textContent=fmt(day)});holdBtn(pl,m=>{day=clampDay(day+m);num.textContent=fmt(day)});
@@ -621,8 +621,8 @@ function paintStatus(){
  }
  box.replaceChildren(top,g);box.scrollTop=ys;
 }
-document.addEventListener('pointerdown',ev=>{if(ev.target.closest&&ev.target.closest('.nb'))return;nbUntil=0;clearTimeout(nbT);document.querySelector('.nb')?.classList.remove('edit')},true);
-{const fab=rb('plus','fab','New');fab.onclick=()=>{if(stEdit)return;stEdit='new';paintStatus();$('#sc').scrollTo({top:0})};document.body.append(fab)}
+document.addEventListener('pointerdown',ev=>{const tg=ev.target.closest?ev.target:null;if(stEdit&&stSave&&tg&&!tg.closest('.editing')&&!tg.closest('.fab'))stSave();if(tg&&tg.closest('.nb'))return;nbUntil=0;clearTimeout(nbT);document.querySelector('.nb')?.classList.remove('edit')},true);
+{const fab=rb('plus','fab','New');fab.onclick=()=>{if(stEdit){if(stSave)stSave();return}stEdit='new';paintStatus();$('#sc').scrollTo({top:0})};document.body.append(fab)}
 setInterval(()=>{if(!stEdit&&statusDay&&statusDay!==String(todayDay()))drawStatus()},30000);
 // show what is on this device right away; sign-in confirms it a moment later
 try{const last=localStorage.getItem('lookinwards-memor-last');if(last){owner=last;items=JSON.parse(localStorage.getItem(key()))||[];lv=LEVELS-1;all=read();list=all}}catch{owner=null;items=[];all=[];list=[]}
