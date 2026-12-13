@@ -490,3 +490,13 @@ body.stm .fab{display:none}
 .fq.wide b{min-width:24px;text-align:center}
 
 .fw2{margin:-4px 0 18px;text-align:center;font-size:12px;color:var(--mut);line-height:1.6}
+
+/* questionnaire */
+.fbig{text-align:center;font-size:64px;font-weight:600;line-height:1;color:var(--ink);margin:6px 0 20px;font-variant-numeric:tabular-nums}
+.fq2{display:grid;gap:14px}
+.fq2.sl{animation:fls .22s ease-out}.fq2.sr{animation:flr .22s ease-out}
+.qr small{display:block;font-size:13px;color:var(--mut);margin:0 2px 6px}
+.nr{display:grid;grid-template-columns:repeat(10,1fr);gap:4px}
+.nr button{height:40px;border-radius:10px;background:var(--surf);box-shadow:0 0 0 1px var(--line);font-size:13px;color:var(--mut);padding:0}
+.nr button.on{background:var(--ink);color:var(--bg);box-shadow:none;font-weight:600}
+.fm{min-width:0;flex:1}
