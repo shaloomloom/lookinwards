@@ -621,6 +621,7 @@ function paintStatus(){
  }
  box.replaceChildren(top,g);box.scrollTop=ys;
 }
+document.addEventListener('pointerdown',ev=>{if(ev.target.closest&&ev.target.closest('.nb'))return;nbUntil=0;clearTimeout(nbT);document.querySelector('.nb')?.classList.remove('edit')},true);
 {const fab=rb('plus','fab','New');fab.onclick=()=>{if(stEdit)return;stEdit='new';paintStatus();$('#sc').scrollTo({top:0})};document.body.append(fab)}
 setInterval(()=>{if(!stEdit&&statusDay&&statusDay!==String(todayDay()))drawStatus()},30000);
 // show what is on this device right away; sign-in confirms it a moment later
