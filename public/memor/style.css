@@ -136,3 +136,33 @@ input{font:inherit;color:inherit;font-size:16px}
 .tile .bars u{display:block;height:100%;border-radius:2px;text-decoration:none}
 .tile .b0 u{background:#f5c842}.tile .b1 u{background:#4fd1a5}.tile .b2 u{background:#5aa9f0}.tile .b3 u{background:#ef7b8a}
 .tile .tt{display:flex;align-items:center;justify-content:center;text-align:center;padding:12px 12px 44px;font-size:18px;font-weight:600;line-height:1.25;-webkit-line-clamp:unset;-webkit-box-orient:unset}
+
+.tile .bars{display:none}
+.tile .rings{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.tile .rings path{fill:none;stroke-width:1.1;stroke-linecap:round}
+.tile .rings .tr{stroke:rgba(255,255,255,.3)}
+.tile .rings .fl{filter:drop-shadow(0 0 .6px rgba(0,0,0,.55))}
+.tile .tt{padding:22px}
+
+.tile .rings{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.rings path{fill:none;stroke-width:1.5}
+.rings .tr{stroke:rgba(255,255,255,.3)}
+.tile .rings .fl{filter:drop-shadow(0 0 .8px rgba(0,0,0,.6))}
+.rings .kn{fill:#fff;stroke:rgba(0,0,0,.35);stroke-width:.8}
+.tile .edge i{position:absolute;touch-action:none;z-index:3}
+.tile .edge .n{left:0;right:0;top:0;height:18px}.tile .edge .s{left:0;right:0;bottom:0;height:18px}
+.tile .edge .w{top:0;bottom:0;left:0;width:18px}.tile .edge .e{top:0;bottom:0;right:0;width:18px}
+.tile .bub{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:4px 10px;border-radius:999px;background:rgba(0,0,0,.65);color:#fff;font-size:13px;font-weight:600;white-space:nowrap;pointer-events:none;z-index:4}
+.tile .bub[hidden]{display:none}
+#when{display:flex;align-items:center;gap:10px}
+#wr{position:relative;width:48px;height:48px;flex:none;touch-action:none;color:var(--ink)}
+#wr .rings{width:100%;height:100%;overflow:visible}
+#wr .rings .tr{stroke:var(--line)}
+#wl{font-size:14px;color:var(--ink);padding:6px 0;text-align:left}
+#d[hidden]{display:none}
+
+.rings path{stroke-width:1.5;stroke-linecap:butt}
+#wr{width:56px;height:56px}
+#wr .rings path{stroke-width:2.4}
+#wr .rings .tr{stroke:var(--mut);opacity:.35}
+#wr .rings .kn{fill:var(--ink);stroke:var(--bg);stroke-width:1}

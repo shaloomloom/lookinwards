@@ -307,11 +307,19 @@ function closeAll(){
  $('#pop').hidden=true;$('#pick').hidden=true;$('#veil').hidden=true;
  editing=null;draft=null;clearTimeout(armT);
 }
+let whenT=Date.now(),whenDirty=false,wsv=null;
+function drawWhen(){
+ const ms=Date.now()-whenT;
+ if(!wsv){wsv=ringSVG(0,true);$('#wr').append(wsv);ringDrag($('#wr'),()=>pOf(Date.now()-whenT),p=>{whenT=Date.now()-msOf(p);whenDirty=true;$('#d').value=dayValue(whenT);drawWhen()},()=>{})}
+ wsv.set(ms<0?0:pOf(ms));$('#wl').textContent=ms<0?new Date(whenT).toLocaleDateString():agoText(ms);
+}
+$('#wl').onclick=()=>{$('#d').hidden=!$('#d').hidden};
+$('#d').onchange=()=>{const dv=$('#d').value;if(!dv)return;const [dd,tt]=dv.split('T'),[Y,M,Dd]=dd.split('-').map(Number),[hh,mi]=(tt||'12:00').split(':').map(Number);whenT=new Date(Y,M-1,Dd,hh,mi).getTime();whenDirty=true;drawWhen()};
 function openPop(id,at,ay){
  closeAll();
  editing=id?read().find(e=>e.id===id):null;if(id&&!editing)return;
  draft={img:undefined};const e=editing;
- $('#x').value=e?.x||'';$('#d').value=dayValue(e?e.t:(at||Date.now()));$('#pop').classList.toggle('up',ay!=null&&ay>scroller.clientHeight*.45);
+ $('#x').value=e?.x||'';whenT=e?e.t:(at||Date.now());whenDirty=!e&&!!at;$('#d').value=dayValue(whenT);$('#d').hidden=true;drawWhen();$('#pop').classList.toggle('up',ay!=null&&ay>scroller.clientHeight*.45);
  setPic(e?.img||'');$('#err').textContent='';
  $('#del').hidden=!e;$('#del').classList.remove('armed');
  colorSel=e?(e.c||0):4;drawCols();
@@ -343,8 +351,7 @@ $('#pop').onsubmit=ev=>{
  ev.preventDefault();
  const e=editing,x=$('#x').value.trim().slice(0,140),has=draft.img!==undefined?!!draft.img:!!e?.img;
  if(!x&&!has){$('#err').textContent='Add a photo or a line.';return}
- const dv=$('#d').value,now=Date.now();let t=e?e.t:now;
- if(dv&&(!e||dv!==dayValue(e.t))){const [dd,tt]=dv.split('T'),[Y,M,Dd]=dd.split('-').map(Number),[hh,mi]=(tt||'12:00').split(':').map(Number);t=dv===dayValue(now)?now:new Date(Y,M-1,Dd,hh,mi).getTime()}
+ const now=Date.now();let t=e?e.t:now;if(whenDirty)t=whenT;
  const id=e?.id||crypto.randomUUID();
  const ok=commit(()=>{
   let pc=e?.pc||'',pv=e?.pv||0,ic=e?.ic||0;
@@ -367,6 +374,48 @@ function gapText(ms){
  if(d<730){const n=Math.floor(d/30.44);return n+(n===1?' month':' months')}
  return Math.floor(d/365.25)+' years';
 }
+// ---- one thin ring, wound round and round: lap 1 = a day, then a week, a month, a year, a decade, 80 years
+const NS='http://www.w3.org/2000/svg',DD=86400000;
+const UNITS=[DD,7*DD,30.44*DD,365.25*DD,3652.5*DD,80*365.25*DD],LAPC=['#f5c842','#f0954a','#4fd1a5','#5aa9f0','#9b7fe0','#ef7b8a'],LAPS=6;
+function pOf(ms){if(ms<=0)return 0;for(let i=0;i<LAPS;i++){const a=i?UNITS[i-1]:0;if(ms<=UNITS[i])return i+(ms-a)/(UNITS[i]-a)}return LAPS}
+function msOf(P){if(P<.01)return 0;const i=Math.min(LAPS-1,Math.floor(P)),a=i?UNITS[i-1]:0;return a+(P-i)*(UNITS[i]-a)}
+const agoText=ms=>ms<6e4?'Now':gapText(ms);
+function ringSVG(P,knob){
+ const sv=document.createElementNS(NS,'svg');sv.setAttribute('viewBox','0 0 100 100');sv.setAttribute('class','rings');
+ const mkp=(d,cls,col)=>{const r=Math.max(2,11-(d-2.2)),x1=100-d,y1=100-d,pd='M50,'+d+' H'+(x1-r)+' A'+r+','+r+' 0 0 1 '+x1+','+(d+r)+' V'+(y1-r)+' A'+r+','+r+' 0 0 1 '+(x1-r)+','+y1+' H'+(d+r)+' A'+r+','+r+' 0 0 1 '+d+','+(y1-r)+' V'+(d+r)+' A'+r+','+r+' 0 0 1 '+(d+r)+','+d+' Z';
+  const q=document.createElementNS(NS,'path');q.setAttribute('d',pd);q.setAttribute('pathLength','100');q.setAttribute('class',cls);if(col)q.setAttribute('stroke',col);sv.append(q);return q};
+ const gap=3.3,tr=mkp(2.2,'tr'),laps=LAPC.map((c,i)=>mkp(2.2+i*gap,'fl',c));
+ let kn=null;if(knob){kn=document.createElementNS(NS,'circle');kn.setAttribute('r','4');kn.setAttribute('class','kn');sv.append(kn)}
+ sv.set=P=>{
+  const cur=Math.min(LAPS-1,Math.floor(P));
+  laps.forEach((q,i)=>{const f=Math.max(0,Math.min(1,P-i));q.setAttribute('stroke-dasharray',(f*100).toFixed(2)+' 300');q.style.display=f>0?'':'none'});
+  if(kn){const q=laps[cur],L=q.getTotalLength?q.getTotalLength():0;if(L){const pt=q.getPointAtLength(Math.min(.999,P-cur)*L);kn.setAttribute('cx',pt.x);kn.setAttribute('cy',pt.y)}}
+ };
+ sv.set(P);return sv;
+}
+// turn dragging around a box into a change of p (relative, so it can be done slowly)
+function ringDrag(node,getP,onMove,onEnd,ref){
+ let on=false,aPrev=0,p=0;
+ const ang=(x,y)=>{const r=(ref||node).getBoundingClientRect();return Math.atan2(y-(r.top+r.height/2),x-(r.left+r.width/2))};
+ const start=(x,y)=>{on=true;aPrev=ang(x,y);p=getP()};
+ const move=(x,y)=>{if(!on)return;const a=ang(x,y);let d=a-aPrev;if(d>Math.PI)d-=2*Math.PI;if(d<-Math.PI)d+=2*Math.PI;aPrev=a;p=Math.max(0,Math.min(LAPS,p+d/(2*Math.PI)));onMove(p)};
+ const end=()=>{if(on){on=false;onEnd(p)}};
+ node.addEventListener('touchstart',e=>{e.preventDefault();e.stopPropagation();const t=e.touches[0];start(t.clientX,t.clientY)},{passive:false});
+ node.addEventListener('touchmove',e=>{e.preventDefault();const t=e.touches[0];move(t.clientX,t.clientY)},{passive:false});
+ node.addEventListener('touchend',e=>{e.preventDefault();end()},{passive:false});node.addEventListener('touchcancel',end);
+ node.addEventListener('mousedown',e=>{e.preventDefault();e.stopPropagation();start(e.clientX,e.clientY);const mv=ev=>move(ev.clientX,ev.clientY),up=()=>{removeEventListener('mousemove',mv);removeEventListener('mouseup',up);end()};addEventListener('mousemove',mv);addEventListener('mouseup',up)});
+}
+let ringBusy=false;
+function attachRing(t,e){
+ const sv=ringSVG(pOf(Date.now()-e.t));sv.setAttribute('aria-label',gapText(Date.now()-e.t));t.append(sv);
+ const bub=el('span','bub');bub.hidden=true;t.append(bub);
+ const edge=el('span','edge');
+ for(const c of ['n','s','w','e']){const i=el('i',c);ringDrag(i,()=>pOf(Date.now()-e.t),p=>{ringBusy=true;sv.set(p);bub.hidden=false;bub.textContent=agoText(msOf(p))},p=>{
+  bub.hidden=true;const t2=Date.now()-msOf(p);
+  commit(()=>put(e.id,{k:'n',t:t2,x:e.x||'',pc:e.pc||'',pv:e.pv||0,ic:e.ic||0,c:e.c},e.at));ringBusy=false;
+ },t);edge.append(i)}
+ t.append(edge);
+}
 function drawSince(){
  const now=Date.now(),box=$('#since'),y=box.scrollTop;
  const mine=all.filter(e=>e.c&&e.t<=now&&(!sel.size||sel.has(e.c)));
@@ -376,8 +425,7 @@ function drawSince(){
   const t=el('button','tile'+(e.img?' ph':''));t.type='button';t.style.setProperty('--c',COLORS[e.c-1]);
   if(e.img){const i=document.createElement('img');i.alt='';i.draggable=false;i.src=e.img;t.append(i);t.append(el('span','cd'))}
   else if(e.x)t.append(el('span','tt',e.x));
-  {const el_=now-e.t,Dm=86400000,b=el('span','bars');b.setAttribute('aria-label',gapText(el_));
-   [Dm,30.44*Dm,365.25*Dm,80*365.25*Dm].forEach((u,i)=>{const r=el('i','b'+i),f=el('u');f.style.width=(Math.min(1,Math.max(0,el_/u))*100).toFixed(1)+'%';r.append(f);b.append(r)});t.append(b)}
+  attachRing(t,e);
   t.onclick=()=>openPop(e.id);g.append(t);
  }
  box.replaceChildren(g);box.scrollTop=y;
@@ -397,7 +445,7 @@ function drawChip(){
  b.replaceChildren(...[0,...used].map(mk));
 }
 $('#tl').onclick=()=>setTab('tl');$('#sn').onclick=()=>setTab('sn');
-setInterval(()=>{if(tab==='sn'&&$('#pop').hidden)drawSince()},60000);
+setInterval(()=>{if(tab==='sn'&&$('#pop').hidden&&!ringBusy)drawSince()},60000);
 $('#sadd').onclick=()=>openPop(null,Date.now(),null);
 
 // ---- sync, the same list the Appreciation and Check-in sections use
